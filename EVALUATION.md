@@ -56,6 +56,10 @@ Riya pays Aman ₹1,700, Karan pays Aman ₹2,900, and Neha pays Aman ₹300. Th
 
 Local release results: 11/11 unit and PostgreSQL tests, 8/8 local Chrome scenarios, zero axe violations on the scanned views, passing TypeScript, lint and production bundle. V8 reported 91.01% line coverage on the three modules exercised by Vitest (finance, model and reporting). That figure excludes the UI and SQL.
 
+## Production verification
+
+Vercel served the release code from commit `0429bf4` with HTTP 200 and the expected CSP, Referrer-Policy, and X-Content-Type-Options headers. The three live desktop Playwright scenarios passed: public entry, the complete Rajasthan ledger and settlement, and multi-session guest collaboration through route updates, expense editing, invitation revocation and trip closure. Supabase delivered the Realtime activity event in the collaboration scenario. Tablet and phone checks ran against the local PostgreSQL fixture with test-only auth.
+
 ## Reproduce
 
 ```sh

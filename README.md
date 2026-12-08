@@ -60,6 +60,8 @@ The production browser suite signs in with separate guest sessions and creates i
 
 See [EVALUATION.md](EVALUATION.md) for the evidence matrix, independent Rajasthan calculations, coverage scope, performance measurements and items that could not be verified. The three-session collaboration scenario runs on desktop.
 
+Release verification passed 11 financial/database tests, 8 local browser scenarios, and 3 production desktop scenarios, including live Supabase collaboration.
+
 ```sh
 TRIPSPLIT_E2E_BASE_URL=https://trip-split-tau-three.vercel.app \
 TRIPSPLIT_E2E_SHARED=1 npm run test:e2e -- e2e/tripsplit.spec.ts
