@@ -1,0 +1,68 @@
+# TripSplit
+
+**Travel together. Spend fairly.** TripSplit is a shared itinerary and expense workspace for PromptWars. Plan consecutive travel legs, capture who actually shared each expense, and review how the group can settle.
+
+## Run locally
+
+1. Use Node.js 22 and run `npm ci`.
+2. In Supabase SQL Editor, run both files in [supabase/migrations](supabase/migrations) in numeric order. With a linked Supabase CLI project, `supabase db push` applies the same migrations.
+3. In Supabase Authentication, enable **Anonymous Sign-Ins** for guest access and the judge demo. For email magic links, add `http://127.0.0.1:4173/login` and the Vercel login URL to the allowed redirect list. Configure production SMTP if the built-in email rate limits are insufficient.
+4. Copy `.env.example` to `.env.local`. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` with the project URL and publishable key. These two values are public client configuration.
+5. Run `npm run dev` and open `http://127.0.0.1:4173`.
+
+Each guest gets a real Supabase identity. Returning guests need the original browser's site data. The isolated demo seeds simulated travellers into the visitor's trip and shows the official six-day Rajasthan scenario. Normal trips support independent authenticated members via random, revocable invitations.
+
+## Architecture
+
+```mermaid
+flowchart LR
+ Browser["React / Vite workspace"] --> Auth["Supabase Auth"]
+ Browser --> Query["TanStack Query"]
+ Query --> RPC["PostgREST / transactional RPCs"]
+ RPC --> DB["PostgreSQL with RLS"]
+ DB --> Events["Trip activity / Realtime"]
+ Events --> Query
+ Query --> Finance["Integer calculations and settlement"]
+```
+
+- **Travel.** Stops have ordered positions, optional coordinates and UTC times. Each adjacent pair has one transport leg. Saving a route locks the trip, checks its revision and rebuilds the stop and leg data in one transaction. Coordinates can be plotted with Leaflet and OpenStreetMap tiles. The connecting lines are schematic.
+- **Expenses.** The trip has one base currency. Decimal strings are converted to integer minor units. Equal splits allocate the remainder by sorted participant ID. Exact shares must sum to the amount. The database validates IDs, amounts and eligibility, and persists expenses and allocations atomically.
+- **Membership.** A traveller is eligible from their actual joining time up to, but excluding, their departure time. The comparison uses the expense timestamp. Overrides require an admin, an explicit confirmation and an activity record. Historical shares stay recorded after membership changes.
+- **Balances.** A person's net balance is their total paid minus their allocated consumption. For up to 12 nonzero balances, settlement maximizes independent zero-sum groups using subset dynamic programming in worst-case O(3ⁿ) time and O(2ⁿ) space. Above that limit deterministic greedy matching runs in O(n log n) and uses at most n−1 transfers. All transfers are suggestions.
+- **Permissions.** RLS scopes reads to trip members. Guest and email users use the same permissions. RPCs own writes and enforce active memberships, admin permissions and closure. Trip updates generate safe activity events, which trigger a realtime refresh. Polling also refreshes open trip pages.
+- **Reporting.** Analytics show categories, daily totals, contributions and consumption. Budget use and alerts are derived from persisted spending. The analytics page has a printable report.
+
+## Verify
+
+```sh
+npm test
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+The automated tests execute the migrations in a local PostgreSQL runtime using PGlite with separate authenticated database roles. They cover financial invariants, the Rajasthan amounts, authorization, invitation reuse and revocation, conflicting route edits, eligibility, and closure. The default browser suite checks the public entry and runs the populated demo UI against PGlite with test-only authentication and transport.
+
+To run the browser scenarios that create records in the configured Supabase project, enable anonymous sign-ins and run:
+
+```sh
+TRIPSPLIT_E2E_SHARED=1 npm run test:e2e
+```
+
+Use a development or staging Supabase project for those tests. Set `PLAYWRIGHT_CHANNEL=chrome` to use installed Google Chrome. Browser screenshots are written under `test-results/`.
+
+## Screenshots
+
+Captured in Chrome from the local app. The workspace shows the official Rajasthan test scenario.
+
+![TripSplit landing page](docs/screenshots/landing.png)
+
+![Rajasthan demo trip overview](docs/screenshots/rajasthan-demo.png)
+
+## Deploy to Vercel
+
+1. Push the source to an authorized GitHub repository and import it into Vercel as a Vite project. Use Node.js 22. Vercel runs `npm run build` and serves `build/` using the SPA routes in `vercel.json`.
+2. Set both public Supabase variables in Vercel and deploy. Add the deployment URL to Supabase's redirect allowlist.
+3. Open the deployment in two separate browsers. Test guest sign-in, creation, invitation joining, route and expense propagation, and closure. Verify `/demo` in a fresh browser.
+
+Hosted collaboration needs the Supabase migrations and anonymous sign-ins enabled. Public deployment requires a Vercel project with authorized source access. The optional Gemini Copilot is deferred. Core features use React, TypeScript, Vite, Tailwind, Supabase, Leaflet, Recharts, dnd-kit and other open-source packages declared in `package.json`. The application was developed with AI assistance.
