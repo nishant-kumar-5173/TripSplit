@@ -30,16 +30,40 @@ beforeAll(async()=>{
  await db.exec(readFileSync('supabase/migrations/202612080001_core.sql','utf8'));
  await db.exec(readFileSync('supabase/migrations/202612080002_trip_settings.sql','utf8'));
  await db.exec(readFileSync('supabase/migrations/202612080003_lock_historical_allocations.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/202612080004_reporting_indexes.sql','utf8'));
 },30000);
 afterAll(()=>db.close());
 
 describe('PostgreSQL functions and RLS',()=>{
+ it('preserves a fixed advance split through a new join and settles a payer-excluded cost',async()=>{
+  await as(admin);
+  const id=await create(), [a]=(await snap(id)).members;
+  const occurred=new Date().toISOString();
+  const fixed={title:'Advance booking',amount_minor:10001,expense_at:occurred,category:'Stay',
+    paid_by_member_id:a.id,split_type:'equal',is_fixed:true,shares:[{member_id:a.id}]};
+  const expense=await call<string>('save_expense($1,$2)',[id,fixed]);
+  const invite=await call<string>("manage_trip($1,'invite')",[id]);
+  await as(member);
+  await call("join_trip($1,'Neha')",[invite]);
+  const joined=await snap(id);
+  const n=joined.members.find(person=>person.role==='member')!;
+  expect(joined.expenses.find(item=>item.id===expense)?.shares).toMatchObject([{member_id:a.id,amount_minor:10001}]);
+  await as(admin);
+  await expect(call('save_expense($1,$2)',[id,{...fixed,shares:[]}])).rejects.toThrow(/at least one participant/);
+  await expect(call('save_expense($1,$2)',[id,{...fixed,shares:[{member_id:a.id},{member_id:a.id}]}])).rejects.toThrow(/Duplicate/);
+  await call('save_expense($1,$2)',[id,{...fixed,title:'Member-only ride',expense_at:n.joined_at,is_fixed:false,category:'Transport',shares:[{member_id:n.id}]}]);
+  const after=await snap(id),summary=summarize(after.members,after.expenses);
+  expect(summary.total).toBe(20002);
+  expect(summary.people.reduce((sum,person)=>sum+person.net,0)).toBe(0);
+  expect(settle(summary.people).transfers).toEqual([{from:n.id,to:a.id,amount:10001}]);
+ });
  it('creates isolated Rajasthan demos with the exact official results',async()=>{
   await as(admin);
   const id=await call<string>('create_demo()');
   expect(await call('create_demo()')).toBe(id);
   const data=await snap(id),metrics=summarize(data.members,data.expenses);
   expect(data.stops.map(s=>s.name)).toEqual(['Delhi','Jaipur','Ajmer','Pushkar','Udaipur']);
+  expect(data.expenses.find(expense=>expense.title==='Hotel booking')).toMatchObject({is_fixed:true,amount_minor:900000});
   expect(metrics.total).toBe(1260000);
   expect(Object.fromEntries(metrics.people.map(p=>[p.name,[p.consumed,p.net]]))).toEqual({Aman:[410000,490000],Riya:[410000,-170000],Karan:[410000,-290000],Neha:[30000,-30000]});
   expect(settle(metrics.people).transfers.map(t=>t.amount).sort((a,b)=>a-b)).toEqual([30000,170000,290000]);

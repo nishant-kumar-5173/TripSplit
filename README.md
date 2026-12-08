@@ -4,6 +4,8 @@
 
 **[Open the production app](https://trip-split-tau-three.vercel.app)** · **[Try the Rajasthan demo](https://trip-split-tau-three.vercel.app/demo)**
 
+[Evaluation matrix and reproducible evidence](EVALUATION.md)
+
 ## Run locally
 
 1. Use Node.js 22 and run `npm ci`.
@@ -28,9 +30,9 @@ flowchart LR
 ```
 
 - **Travel.** Stops have ordered positions, optional coordinates and UTC times. Each adjacent pair has one transport leg. Saving a route locks the trip, checks its revision and rebuilds the stop and leg data in one transaction. Coordinates can be plotted with Leaflet and OpenStreetMap tiles. The connecting lines are schematic.
-- **Expenses.** The trip has one base currency. Decimal strings are converted to integer minor units. Equal splits allocate the remainder by sorted participant ID. Exact shares must sum to the amount. The database validates IDs, amounts and eligibility, and persists expenses and allocations atomically.
+- **Expenses.** The trip has one base currency. Decimal strings are converted to integer minor units. Equal splits allocate the remainder by sorted participant ID in O(k log k) time and O(k) space for k participants; allocation after sorting is linear. Exact-share validation is O(k). The database validates IDs, amounts and eligibility, and persists expenses and allocations atomically.
 - **Membership.** A traveller is eligible from their actual joining time up to, but excluding, their departure time. The comparison uses the expense timestamp. Overrides require an admin, an explicit confirmation and an activity record. Historical shares stay recorded after membership changes.
-- **Balances.** A person's net balance is their total paid minus their allocated consumption. For up to 12 nonzero balances, settlement maximizes independent zero-sum groups using subset dynamic programming in worst-case O(3ⁿ) time and O(2ⁿ) space. Above that limit deterministic greedy matching runs in O(n log n) and uses at most n−1 transfers. All transfers are suggestions.
+- **Balances.** A person's net balance is their total paid minus their allocated consumption. Aggregation is O(m + e + s) time for m members, e expenses and s shares. For up to 12 nonzero balances, settlement maximizes independent zero-sum groups using subset dynamic programming in worst-case O(3ⁿ) time and O(2ⁿ) space. Above that limit deterministic greedy matching runs in O(n log n) and uses at most n−1 transfers. All transfers are suggestions.
 - **Permissions.** RLS scopes reads to trip members. Guest and email users use the same permissions. RPCs own writes and enforce active memberships, admin permissions and closure. Trip updates generate safe activity events, which trigger a realtime refresh. Polling also refreshes open trip pages.
 - **Reporting.** Analytics show categories, daily totals, contributions and consumption. Budget use and alerts are derived from persisted spending. Travellers can print the report, download an expense CSV, and copy suggested transfers.
 
@@ -38,7 +40,7 @@ flowchart LR
 
 ```sh
 npm run lint
-npm test
+npm run test:coverage
 npm run build
 npx playwright install chromium
 npm run test:e2e
@@ -56,7 +58,7 @@ Use a development or staging Supabase project for those tests. Set `PLAYWRIGHT_C
 
 The production browser suite signs in with separate guest sessions and creates isolated QA trips. It checks invitation acceptance and revocation, the privacy boundary for an outside guest, budget updates, itinerary insertion and ordering, equal and exact allocations, late-join and departure rules, summaries and balances, and closing the trip. The isolated Rajasthan demo checks the ₹12,600 total, Neha’s ₹300 consumption and the three suggested transfers.
 
-See the [evaluation audit](AUDIT.md) for the evidence matrix, fixes, independent Rajasthan calculations, and items that could not be verified. The three-session collaboration scenario runs on desktop.
+See [EVALUATION.md](EVALUATION.md) for the evidence matrix, independent Rajasthan calculations, coverage scope, performance measurements and items that could not be verified. The three-session collaboration scenario runs on desktop.
 
 ```sh
 TRIPSPLIT_E2E_BASE_URL=https://trip-split-tau-three.vercel.app \
@@ -65,13 +67,24 @@ TRIPSPLIT_E2E_SHARED=1 npm run test:e2e -- e2e/tripsplit.spec.ts
 
 ## Screenshots
 
-Captured in Chrome from the public Vercel deployment. The workspace shows the Rajasthan judge scenario.
+Captured in Chrome from the release candidate using the Rajasthan judge scenario.
 
 ![TripSplit landing page](docs/screenshots/landing.png)
 
 ![Rajasthan demo trip overview](docs/screenshots/rajasthan-demo.png)
 
 See the [itinerary](docs/screenshots/itinerary.png), [analytics](docs/screenshots/analytics.png), [settlement](docs/screenshots/settlement.png), and [phone overview](docs/screenshots/mobile-overview.png).
+
+## Judging criteria
+
+| Criterion | Evidence |
+| --- | --- |
+| Code quality | Strict TypeScript, lint, integer financial domain, and transactional RPCs |
+| Security | Supabase RLS, server-authorized writes, historical approval rules, and production response headers |
+| Efficiency | 15.2% less compressed startup JavaScript in comparable local builds, lazy charts and map, Realtime-driven refresh |
+| Testing | Financial and SQL regressions, a complete Rajasthan reconciliation, hosted multi-session workflow and local browser tests |
+| Accessibility | Keyboard route ordering, mobile menu and modal focus, table summaries, reduced motion, and axe checks at four viewport sizes |
+| Problem alignment | Persistent shared itineraries, date-aware participation, deterministic balances, reporting and settlement |
 
 ## Deploy to Vercel
 

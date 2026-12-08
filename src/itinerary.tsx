@@ -1,5 +1,5 @@
 import {lazy,Suspense,useState} from 'react';
-import {ArrowDown,ArrowUp,Bike,Bus,CarFront,Footprints,MapPin,Plane,TrainFront,GripVertical,Plus} from 'lucide-react';
+import {ArrowDown,ArrowUp,Bike,Bus,CarFront,Footprints,Plane,TrainFront,GripVertical,Plus} from 'lucide-react';
 import {DndContext,PointerSensor,useSensor,useSensors,closestCenter} from '@dnd-kit/core';
 import {SortableContext,useSortable,verticalListSortingStrategy,arrayMove} from '@dnd-kit/sortable';
 import {rpc} from './backend';
@@ -20,15 +20,15 @@ export function Itinerary({data,editable,refresh}:{data:Snapshot;editable:boolea
  {data.stops.some(s=>s.latitude!==null)&&<button className="btn outline" onClick={()=>setShowMap(!showMap)}>{showMap?'Hide map':'Show map'}</button>}
  {editable&&<button className="btn primary" onClick={()=>setEditing(true)}>Edit route</button>}</div></div>
  {showMap&&<Suspense fallback={<Loading/>}><RouteMap stops={data.stops}/></Suspense>}
- <section className="card timeline">{data.stops.map((s,i)=>{
+ <section className="card timeline"><header className="timeline-head"><h2>Route overview</h2><span>{data.stops[0]?.name} <span aria-label="to">→</span> {data.stops.at(-1)?.name}</span></header><ol className="stop-list">{data.stops.map((s,i)=>{
    const next=data.stops[i+1],mode=next?legs[legKey(s.id,next.id)]:null,Icon=mode?icons[mode]:null;
    const minutes=s.arrival_at&&s.departure_at?Math.round((Date.parse(s.departure_at)-Date.parse(s.arrival_at))/60000):null;
-   return <div key={s.id}><div className="stop-row"><span className="stop-icon"><MapPin size={19}/></span><div>
+   return <li className="stop-item" key={s.id}><div className="stop-row"><span className="stop-number" aria-hidden="true">{String(i+1).padStart(2,'0')}</span><div className="stop-details">
      <small className="eyebrow">{i===0?'ORIGIN':i===data.stops.length-1?'FINAL DESTINATION':'STOPOVER'}</small><h2>{s.name}</h2>
      <p>{s.arrival_at?'Arrive '+dateTime(s.arrival_at):''}{s.departure_at?<><br/>Depart {dateTime(s.departure_at)}</>:null}{minutes!==null?<><br/>Stay: {Math.floor(minutes/60)}h {minutes%60}m</>:null}</p>
      {s.notes&&<p>{s.notes}</p>}</div></div>
-     {mode&&Icon&&<div className="leg"><Icon size={18}/><strong>{modes[mode]}</strong><span>to {next?.name}</span></div>}</div>;
- })}</section>{editing&&editable&&<RouteEditor data={data} refresh={refresh} close={()=>setEditing(false)}/>}</>;
+     {mode&&Icon&&<div className={'leg mode-'+mode}><span className="leg-icon"><Icon size={18} aria-hidden="true"/></span><strong>{modes[mode]}</strong><span>to {next?.name}</span></div>}</li>;
+ })}</ol></section>{editing&&editable&&<RouteEditor data={data} refresh={refresh} close={()=>setEditing(false)}/>}</>;
 }
 function RouteEditor({data,close,refresh}:{data:Snapshot;close:()=>void;refresh:()=>Promise<void>}){
  const [stops,setStops]=useState(data.stops),[version]=useState(data.trip.route_version);

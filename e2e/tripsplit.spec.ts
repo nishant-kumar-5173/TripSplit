@@ -1,10 +1,12 @@
 import {readFile} from 'node:fs/promises';
 import {expect,test} from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 test('landing and protected entry render without horizontal overflow',async({page},info)=>{
  await page.goto('/');
  await expect(page.getByRole('heading',{name:'Travel together. Spend fairly.'})).toBeVisible();
  await expect(page.getByText('₹12,600')).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBeTruthy();
+ expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa','wcag22aa']).analyze()).violations).toEqual([]);
  await page.screenshot({path:info.outputPath('landing.png'),fullPage:true});
  await page.getByRole('link',{name:'Create your trip'}).click();
  await expect(page).toHaveURL(/\/login\?next=/);
@@ -58,9 +60,36 @@ test('Rajasthan demo persists and explains eligibility',async({page},info)=>{
   await page.screenshot({path:info.outputPath('settlement.png'),fullPage:true});
   await page.goBack();
  await page.getByRole('link',{name:'2. Open Dinner to inspect Neha’s eligibility'}).click();
- await page.getByRole('button',{name:/Dinner/}).click();
+ const dinner=page.getByRole('button',{name:/Dinner/});
+ await dinner.click();
  await expect(page.getByText('Joined after this expense')).toBeVisible();
  await page.getByRole('button',{name:'Close dialog'}).click();
+  await expect(dinner).toBeFocused();
+  await page.getByRole('button',{name:'Add expense',exact:true}).click();
+  const expenseDialog=page.getByRole('dialog',{name:'Add expense'});
+  await expect(expenseDialog.getByLabel('Amount (INR)')).toBeVisible();
+  await expect(expenseDialog.getByRole('group',{name:'Participants'})).toBeVisible();
+  await expect(expenseDialog.getByRole('button',{name:'Save expense'})).toBeInViewport();
+  await page.screenshot({path:info.outputPath('add-expense.png')});
+  await expenseDialog.getByRole('button',{name:'Close dialog'}).click();
+  if((page.viewportSize()?.width??1000)<740){
+    const more=page.getByRole('button',{name:'More',exact:true});
+    await more.click();
+    await expect(more).toHaveAttribute('aria-expanded','true');
+    await page.keyboard.press('Escape');
+    await expect(more).toBeFocused();
+    await expect(more).toHaveAttribute('aria-expanded','false');
+    await more.click();
+  }
+  await page.getByRole('link',{name:'People',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'People',exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBeTruthy();
+  await page.screenshot({path:info.outputPath('people.png'),fullPage:true});
+  await page.getByRole('link',{name:'My trips',exact:true}).click();
+  await expect(page.getByRole('link',{name:/Rajasthan Trip/})).toBeVisible();
+  await page.screenshot({path:info.outputPath('dashboard.png'),fullPage:true});
+  await page.goBack();
+  await page.goBack();
  await page.reload();
  await expect(page.getByRole('button',{name:/Dinner/})).toBeVisible();
 });

@@ -6,3 +6,5 @@ build/
 .vercel/
 playwright-report/
 test-results/
+coverage/
+.DS_Store

@@ -15,6 +15,9 @@
 - [x] Lock edits to out-of-period allocations behind explicit admin approval (migration 003)
 - [x] Preserve the trip workspace during refresh failures and show actionable errors
 - [x] Add TypeScript linting and publish the evaluator verification matrix in AUDIT.md
+- [x] Publish final judging evidence in EVALUATION.md, including bundle measurements, axe, and coverage
+- [x] Ship the visual refinement with reduced startup JavaScript and slower fallback polling while Realtime is connected
+- [x] Add and locally verify reporting indexes (project owner confirmed applying migration 004)
 - [ ] Verify PDF-only cases when the official PDF is supplied
 - [ ] Test email magic-link delivery with a controlled inbox
 - [ ] Optional Gemini integration, deferred until after hosted core verification

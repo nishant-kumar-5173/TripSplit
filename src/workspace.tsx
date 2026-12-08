@@ -1,7 +1,6 @@
-import {lazy,Suspense,useState} from 'react';
+import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {Link,NavLink,Route,Routes} from 'react-router-dom';
-import {Activity,ArrowRight,BarChart3,Compass,LayoutGrid,Plus,Receipt,Route as RouteIcon,Users,Wallet,RefreshCw,Ellipsis} from 'lucide-react';
-import {motion,useReducedMotion} from 'framer-motion';
+import {Activity,ArrowRight,BarChart3,CalendarDays,Compass,LayoutGrid,MapPin,Plus,Receipt,Route as RouteIcon,Users,Wallet,RefreshCw,Ellipsis} from 'lucide-react';
 import {rpc} from './backend';
 import {decimal,money,parseMoney,settle,summarize} from './finance';
 import {dateTime,tripStatus,type Snapshot} from './model';
@@ -20,8 +19,18 @@ export function Workspace({data,user,refresh,refreshNow,stale}:Common&{refreshNo
  const {trip}=data,base='/trips/'+trip.id;
  const viewer=data.members.find(m=>m.user_id===user),editable=!!viewer&&!viewer.left_at&&!trip.closed_at;
  const [adding,setAdding]=useState(false),[more,setMore]=useState(false),[notice,setNotice]=useState('');
- const reduced=useReducedMotion();
  const manualRefresh=useAction();
+ const mobileMore=useRef<HTMLButtonElement>(null);
+ const mobileMorePanel=useRef<HTMLDivElement>(null);
+ useEffect(()=>{
+   if(!more)return;
+   mobileMorePanel.current?.querySelector('a')?.focus();
+   const dismiss=(event:KeyboardEvent)=>{
+     if(event.key==='Escape'){setMore(false);mobileMore.current?.focus()}
+   };
+   window.addEventListener('keydown',dismiss);
+   return ()=>window.removeEventListener('keydown',dismiss);
+ },[more]);
  function navItem(item:typeof items[number]){
    const Icon=item.icon;
    return <NavLink key={item.path} end={!item.path} to={base+(item.path?'/'+item.path:'')} onClick={()=>setMore(false)}><Icon size={19}/><span>{item.label}</span></NavLink>;
@@ -37,7 +46,7 @@ export function Workspace({data,user,refresh,refreshNow,stale}:Common&{refreshNo
  <ErrorNote error={manualRefresh.error}/>
  {trip.closed_at&&<p className="notice">Trip closed. The itinerary and final finances are available to review.</p>}
  {viewer?.left_at&&<p className="notice">You’ve left this trip. Your past expenses and balances remain visible.</p>}
- <motion.div initial={reduced?false:{opacity:0,y:5}} animate={{opacity:1,y:0}} transition={{duration:.18}}>
+ <div className="workspace-content">
  <Routes>
  <Route index element={<Overview data={data} user={user} refresh={refresh}/>}/>
  <Route path="itinerary" element={<Itinerary data={data} editable={editable} refresh={refresh}/>}/>
@@ -46,11 +55,11 @@ export function Workspace({data,user,refresh,refreshNow,stale}:Common&{refreshNo
  <Route path="analytics" element={<Suspense fallback={<Loading/>}><Analytics data={data}/></Suspense>}/>
  <Route path="settlement" element={<Settlement data={data}/>}/>
  <Route path="*" element={<Empty title="Page not found"><Link to={base}>Back to overview</Link></Empty>}/>
- </Routes></motion.div>
+ </Routes></div>
  </main></div>
- {more&&<div className="mobile-more"><nav aria-label="More trip pages">{items.slice(3).map(navItem)}<Link to="/dashboard">All trips</Link></nav></div>}
- <nav className="mobile-bar" aria-label="Mobile trip navigation">{items.slice(0,3).map(navItem)}{editable&&<button className="mobile-add" onClick={()=>setAdding(true)}><Plus size={21}/>Expense</button>}
- <button className="mobile-action" aria-expanded={more} onClick={()=>setMore(!more)}><Ellipsis size={21}/>More</button></nav>
+ <div ref={mobileMorePanel} className="mobile-more" id="mobile-more" hidden={!more}><nav aria-label="More trip pages">{items.slice(3).map(navItem)}<Link to="/dashboard">All trips</Link></nav></div>
+ <nav className="mobile-bar" aria-label="Mobile trip navigation">{items.slice(0,3).map(navItem)}{editable&&<button className="mobile-add" aria-label="Add expense" onClick={()=>{setMore(false);setAdding(true)}}><Plus size={21}/>Add</button>}
+ <button ref={mobileMore} className="mobile-action" aria-controls="mobile-more" aria-expanded={more} onClick={()=>setMore(!more)}><Ellipsis size={21}/>More</button></nav>
  {adding&&editable&&<ExpenseEditor data={data} user={user} refresh={async()=>{await refresh();setNotice('Expense saved');window.setTimeout(()=>setNotice(''),2500)}} close={()=>setAdding(false)}/>}
  {notice&&<div className="toast" role="status">{notice}</div>}
  </div>;
@@ -58,14 +67,14 @@ export function Workspace({data,user,refresh,refreshNow,stale}:Common&{refreshNo
 function Overview({data,user}:Common){
  const {trip}=data,summary=summarize(data.members,data.expenses),balance=summary.people.find(p=>p.user_id===user)?.net??0;
  const base='/trips/'+trip.id;
- return <><div className="trip-banner"><span className="pill">{tripStatus(trip)}{trip.is_demo?' · Isolated demo':''}</span>
- <h1>{trip.name}</h1><p>{data.stops[0]?.name} <span aria-label="to">→</span> {data.stops.at(-1)?.name} · {trip.start_date} to {trip.end_date}</p>
- <div className="row">{data.members.slice(0,6).map(m=><Avatar key={m.id} name={m.name}/>)}<span>{data.members.length} travellers</span></div></div>
- {trip.description&&<p className="trip-description">{trip.description}</p>}
- {trip.is_demo&&<aside className="notice demo-guide"><strong>Explore the official scenario</strong><div className="row wrap"><Link to={base+'/itinerary'}>1. Explore the route</Link><Link to={base+'/expenses'}>2. Open Dinner to inspect Neha’s eligibility</Link><Link to={base+'/settlement'}>3. Review transfers</Link></div></aside>}
- <div className="metric-grid"><article className="card metric"><small>Group spend</small><strong>{money(summary.total,trip.currency)}</strong><Link to={base+'/analytics'}>View analytics</Link></article>
- <article className="card metric"><small>{balance<0?'You owe':balance>0?'You’re owed':'Your balance'}</small><strong>{money(Math.abs(balance),trip.currency)}</strong><Link to={base+'/settlement'}>Review settlement</Link></article>
- <article className="card metric"><small>Route stops</small><strong>{data.stops.length}</strong><Link to={base+'/itinerary'}>Open itinerary</Link></article></div>
+ return <><div className="trip-banner"><div><span className="pill">{tripStatus(trip)}</span>{trip.is_demo&&<span className="trip-demo-tag">Demo trip</span>}
+ <h1>{trip.name}</h1><div className="trip-meta"><span><MapPin size={16} aria-hidden="true"/>{data.stops[0]?.name} <span aria-label="to">→</span> {data.stops.at(-1)?.name}</span><span><CalendarDays size={16} aria-hidden="true"/>{trip.start_date} to {trip.end_date}</span></div>
+ </div><Link to={base+'/members'} className="trip-travellers"><span className="avatar-stack">{data.members.slice(0,5).map(m=><Avatar key={m.id} name={m.name}/>)}</span><span>{data.members.length} {data.members.length===1?'traveller':'travellers'}</span></Link></div>
+ <div className="metric-grid overview-metrics"><article className="card metric"><span className="metric-label"><Wallet size={17} aria-hidden="true"/> Group spend</span><strong>{money(summary.total,trip.currency)}</strong><Link to={base+'/analytics'}>View analytics <ArrowRight size={15} aria-hidden="true"/></Link></article>
+ <article className={'card metric '+(balance>0?'metric-positive':balance<0?'metric-negative':'')}><span className="metric-label"><Receipt size={17} aria-hidden="true"/> {balance<0?'You owe':balance>0?'You’re owed':'Your balance'}</span><strong>{money(Math.abs(balance),trip.currency)}</strong><Link to={base+'/settlement'}>Review settlement <ArrowRight size={15} aria-hidden="true"/></Link></article>
+ <article className="card metric"><span className="metric-label"><RouteIcon size={17} aria-hidden="true"/> Route stops</span><strong>{data.stops.length}</strong><Link to={base+'/itinerary'}>Open itinerary <ArrowRight size={15} aria-hidden="true"/></Link></article></div>
+ {trip.description&&!trip.is_demo&&<p className="trip-description">{trip.description}</p>}
+ {trip.is_demo&&<aside className="card demo-guide"><div><strong>Explore the official scenario</strong><p>Try the route, participation rules, and settlement on this demo trip.</p></div><div className="demo-links"><Link to={base+'/itinerary'}>1. Explore the route</Link><Link to={base+'/expenses'}>2. Open Dinner to inspect Neha’s eligibility</Link><Link to={base+'/settlement'}>3. Review transfers</Link></div></aside>}
  {trip.budget_minor!==null&&<section className="card budget"><div className="row between wrap"><h2>Trip budget</h2><strong>{money(summary.total,trip.currency)} of {money(trip.budget_minor,trip.currency)}</strong></div>
  <progress aria-label="Budget used" max={trip.budget_minor} value={Math.min(summary.total,trip.budget_minor)}/>
  {summary.total>=trip.budget_minor*.8&&<p role="status">{summary.total>=trip.budget_minor?'Budget reached':'More than 80% of the budget used'}</p>}</section>}
@@ -73,6 +82,7 @@ function Overview({data,user}:Common){
 }
 function Members({data,user,refresh}:Common){
  const {trip,members}=data,me=members.find(m=>m.user_id===user),admin=me?.role==='admin'&&!me.left_at&&!trip.closed_at;
+ const activeCount=members.filter(member=>!member.left_at).length;
  const [invite,setInvite]=useState(''),[confirm,setConfirm]=useState<{command:string;target?:string;title:string}|null>(null),[status,setStatus]=useState(''),[settings,setSettings]=useState(false);
  const action=useAction();
  async function manage(command:string,target?:string){
@@ -83,9 +93,9 @@ function Members({data,user,refresh}:Common){
      setConfirm(null);await refresh();
    });
  }
- return <><div className="page-head"><div><h1>People</h1><p>{members.length} travellers · Membership dates use UTC</p></div></div>
+ return <><div className="page-head"><div><h1>People</h1><p>{activeCount} active {activeCount===1?'traveller':'travellers'}{activeCount!==members.length?' · '+(members.length-activeCount)+' departed':''} · Membership dates use UTC</p></div></div>
  <section className="card members"><h2>Trip members</h2>{members.map(m=><div className="member-row" key={m.id}><Avatar name={m.name}/><div className="grow"><strong>{m.name}{m.user_id===user?' · You':''}</strong><small>Joined {dateTime(m.joined_at)}{m.left_at?' · Left '+dateTime(m.left_at):''}</small></div>
- <span className="pill">{m.left_at?'Departed':m.user_id===null?'Simulated':m.role==='admin'?'Admin':'Member'}</span>
+ <span className={'pill '+(m.left_at?'pill-muted':'pill-active')}>{m.left_at?'Departed':m.user_id===null?'Simulated':m.role==='admin'?'Admin':'Active member'}</span>
  {admin&&m.role!=='admin'&&!m.left_at&&<button className="btn outline" onClick={()=>setConfirm({command:'depart',target:m.id,title:'Mark '+m.name+' as departed?'})}>Mark departed</button>}</div>)}</section>
  {admin&&<section className="card members"><h2>Trip management</h2>
  {!trip.is_demo&&<><p>Create a private invitation link valid for seven days. Creating a new link revokes the previous one.</p><div className="row wrap"><button className="btn primary" disabled={action.busy} onClick={()=>void manage('invite')}>Generate invitation</button>
@@ -130,7 +140,7 @@ function Settlement({data}:{data:Snapshot}){
  return <><div className="page-head"><div><h1>Settle up</h1><p>Suggested transfers based on recorded payments and shares.</p></div>
  {transfers.length>0&&<div className="row wrap"><button className="btn outline" onClick={()=>void copy()}>Copy settlement summary</button>{copied&&<span role="status">Copied</span>}</div>}</div>
  <div className="chart-grid settlement-grid"><section className="card settlement"><div className="row between wrap"><h2>{transfers.length} suggested {transfers.length===1?'transfer':'transfers'}</h2><span className="pill">{optimal?'Minimum transfers':'Simplified transfers'}</span></div>
- {transfers.length?transfers.map(t=><div className="transfer" key={t.from+':'+t.to}><span>{names.get(t.from)}</span><ArrowRight size={17} aria-label="pays"/><span>{names.get(t.to)}</span><strong>{money(t.amount,currency)}</strong></div>):<p>Everyone is even. No transfers are needed.</p>}</section>
+ {transfers.length?<ol className="transfer-list">{transfers.map(t=><li className="transfer" key={t.from+':'+t.to}><span className="transfer-party"><small>Pays</small><span>{names.get(t.from)}</span></span><ArrowRight size={17} aria-label="to"/><span className="transfer-party"><small>Receives</small><span>{names.get(t.to)}</span></span><strong>{money(t.amount,currency)}</strong></li>)}</ol>:<div className="settled-empty"><Wallet size={23} aria-hidden="true"/><p>Everyone is even. No transfers are needed.</p></div>}</section>
  <section className="card settlement"><h2>Outstanding balances</h2>{people.map(p=><div className="row between balance-row" key={p.id}><div className="row"><Avatar name={p.name}/><div><strong>{p.name}</strong><small>{p.net>0?'Receives':p.net<0?'Owes':'Even'}</small></div></div><strong>{money(Math.abs(p.net),currency)}</strong></div>)}</section></div>
  {sharing&&<Modal title="Settlement summary" close={()=>setSharing(false)}><label>Select and copy the suggested transfers<textarea readOnly value={summary} onFocus={event=>event.target.select()} rows={7}/></label></Modal>}</>;
 }

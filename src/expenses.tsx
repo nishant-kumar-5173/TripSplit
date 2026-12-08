@@ -1,9 +1,10 @@
 import {useState} from 'react';
-import {Plus,ReceiptText} from 'lucide-react';
+import {Bike,Hotel,ReceiptText,ShoppingBag,Sparkles,Utensils,Wallet} from 'lucide-react';
 import {rpc} from './backend';
 import {decimal,equalShares,exactShares,exclusion,money,parseMoney} from './finance';
 import {categories,dateTime,utcInput,utcValue,type Expense,type Snapshot} from './model';
 import {Empty,ErrorNote,Modal,useAction} from './ui';
+const categoryIcons={Stay:Hotel,Food:Utensils,Transport:Bike,Activities:Sparkles,Shopping:ShoppingBag,Other:ReceiptText};
 
 export function Expenses({data,user,editable,refresh}:{data:Snapshot;user:string;editable:boolean;refresh:()=>Promise<void>}){
  const [selected,select]=useState<Expense|null>(null),[search,setSearch]=useState(''),[category,setCategory]=useState(''),[day,setDay]=useState('');
@@ -14,7 +15,10 @@ export function Expenses({data,user,editable,refresh}:{data:Snapshot;user:string
  <div className="card filters fields"><label>Search<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Find an expense"/></label>
  <label>Category<select value={category} onChange={e=>setCategory(e.target.value)}><option value="">All categories</option>{categories.map(c=><option key={c}>{c}</option>)}</select></label>
  <label>Expense date (UTC)<input type="date" value={day} onChange={e=>setDay(e.target.value)}/></label></div>
- {filtered.length?<div className="card ledger">{filtered.map(e=><button className="ledger-row" key={e.id} onClick={()=>select(e)}><span className="stop-icon"><ReceiptText size={18}/></span><span><strong>{e.title}</strong><small>{e.category} · {names.get(e.paid_by_member_id)} paid · {e.shares.length} included</small></span><strong>{money(e.amount_minor,data.trip.currency)}</strong></button>)}</div>:<Empty title={data.expenses.length?'No matching expenses':'No expenses yet'}>{data.expenses.length?'Adjust your filters to see more expenses.':'Add an expense to start tracking what everyone paid and consumed.'}</Empty>}
+ {filtered.length?<div className="card ledger">{filtered.map(e=>{
+   const Icon=categoryIcons[e.category];
+   return <button className="ledger-row" key={e.id} onClick={()=>select(e)}><span className="stop-icon"><Icon size={18} aria-hidden="true"/></span><span><strong>{e.title}</strong><small>{e.category} · {names.get(e.paid_by_member_id)} paid · {e.shares.length} included</small></span><strong>{money(e.amount_minor,data.trip.currency)}</strong></button>;
+ })}</div>:<Empty title={data.expenses.length?'No matching expenses':'No expenses yet'}>{data.expenses.length?<><p>Try clearing the search and date filters.</p><button className="btn outline" onClick={()=>{setSearch('');setCategory('');setDay('')}}>Clear filters</button></>:'Add a shared cost to see who paid and how it was split.'}</Empty>}
  {selected&&<ExpenseEditor key={selected.id} data={data} user={user} expense={selected} readOnly={!editable||(!admin&&selected.created_by!==user)} refresh={refresh} close={()=>select(null)}/>}</>;
 }
 export function ExpenseEditor({data,user,expense,readOnly=false,close,refresh}:{data:Snapshot;user:string;expense?:Expense;readOnly?:boolean;close:()=>void;refresh:()=>Promise<void>}){
@@ -52,7 +56,7 @@ export function ExpenseEditor({data,user,expense,readOnly=false,close,refresh}:{
    const saved=historical(m.id);
    return !saved||payer!==expense?.paid_by_member_id||preview.get(m.id)!==saved.amount_minor;
  });
- return <Modal title={title} close={close}><form className="stack" onSubmit={event=>{
+ return <Modal title={title} close={close} className="expense-dialog"><form className="stack" onSubmit={event=>{
    event.preventDefault();const fields=new FormData(event.currentTarget);
    void action.run(async()=>{
      if(deleting){await rpc('delete_expense',{t:data.trip.id,e:expense!.id,expected:expense!.revision});await refresh();close();return}
@@ -65,9 +69,9 @@ export function ExpenseEditor({data,user,expense,readOnly=false,close,refresh}:{
      await refresh();close();
    });
  }}>
- <fieldset disabled={readOnly||deleting} className="fields plain">
+ <div className="expense-body"><fieldset disabled={readOnly||deleting} className="fields plain">
  <label className="full">Expense title<input name="title" required maxLength={120} defaultValue={expense?.title}/></label>
- <label>Amount ({currency})<input name="amount" inputMode="decimal" required value={amountInput} onChange={e=>setAmountInput(e.target.value)}/></label>
+ <label className="expense-amount">Amount ({currency})<span><Wallet size={19} aria-hidden="true"/><input name="amount" inputMode="decimal" required placeholder="0.00" value={amountInput} onChange={e=>setAmountInput(e.target.value)}/></span></label>
  <label>Category<select name="category" defaultValue={expense?.category??'Other'}>{categories.map(c=><option key={c}>{c}</option>)}</select></label>
  <label>Expense date and time (UTC)<input type="datetime-local" step="0.001" value={at} onChange={e=>{
    const next=e.target.value;setAt(next);setOverride(false);
@@ -76,21 +80,21 @@ export function ExpenseEditor({data,user,expense,readOnly=false,close,refresh}:{
  <label>Paid by<select name="paid_by_member_id" value={payer} onChange={e=>{setPayer(e.target.value);setOverride(false)}}>{data.members.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
  <label>Split method<select value={method} onChange={e=>setMethod(e.target.value as typeof method)}><option value="equal">Equal split</option><option value="exact">Exact shares</option></select></label>
  <label className="check"><input type="checkbox" name="is_fixed" defaultChecked={expense?.is_fixed}/> Fixed or advance cost</label>
- <label className="full">Notes<textarea name="notes" maxLength={1000} defaultValue={expense?.notes}/></label>
  <fieldset className="full participants"><legend>Participants</legend>
  {data.members.map(m=>{
    const reason=occurred?exclusion(m,occurred):'Choose an expense date',checked=members.includes(m.id);
-   return <div className="participant" key={m.id}><label className="check"><input type="checkbox" checked={checked} disabled={!!reason&&me?.role!=='admin'&&!historical(m.id)} onChange={()=>{setOverride(false);setMembers(checked?members.filter(id=>id!==m.id):[...members,m.id])}}/><span>{m.name}<small>{reason||'Eligible at the expense time'}</small></span></label>
+   return <div className="participant" data-selected={checked} key={m.id}><label className="check"><input type="checkbox" checked={checked} disabled={!!reason&&me?.role!=='admin'&&!historical(m.id)} onChange={()=>{setOverride(false);setMembers(checked?members.filter(id=>id!==m.id):[...members,m.id])}}/><span>{m.name}<small>{reason||'Eligible at the expense time'}</small></span></label>
    {checked&&(method==='exact'?<input aria-label={m.name+' exact share'} name={'share-'+m.id} required inputMode="decimal" value={exactInputs[m.id]??'0.00'} onChange={event=>setExactInputs({...exactInputs,[m.id]:event.target.value})}/>:preview.has(m.id)&&<span>{money(preview.get(m.id)!,currency)}</span>)}</div>;
  })}
  {method==='exact'&&remaining!==null&&<p className="allocation-status" aria-live="polite">{remaining===0?'Shares match the total':money(Math.abs(remaining),currency)+(remaining>0?' left to allocate':' over the total')}</p>}
  </fieldset>
+ <details className="full expense-notes" open={!!expense?.notes}><summary>Notes (optional)</summary><label>Expense notes<textarea name="notes" maxLength={1000} defaultValue={expense?.notes}/></label></details>
  {!readOnly&&requiresOverride&&(me?.role==='admin'?<label className="full notice check"><input type="checkbox" checked={confirmOverride} onChange={e=>setOverride(e.target.checked)}/> I confirm including members outside their participation dates.</label>:<p className="full notice">A trip admin must approve changes to shares outside participation dates.</p>)}
  </fieldset>
- {expense&&<p className="muted">Recorded for {dateTime(expense.expense_at)}.</p>}
+ {expense&&<p className="muted expense-recorded">Recorded for {dateTime(expense.expense_at)}.</p>}</div>
  <ErrorNote error={action.error}/>
- {!readOnly&&<div className="row wrap between">{expense&&!deleting&&<button className="btn danger" type="button" onClick={()=>setDeleting(true)}>Delete expense</button>}
+ {!readOnly&&<div className="row wrap between expense-footer">{expense&&!deleting&&<button className="btn danger" type="button" onClick={()=>setDeleting(true)}>Delete expense</button>}
  {deleting?<><p className="notice">Delete this expense and its shares permanently?</p><button type="button" className="btn outline" onClick={()=>setDeleting(false)}>Keep expense</button><button className="btn danger" disabled={action.busy}>Confirm deletion</button></>:
- <button className="btn primary" disabled={action.busy}><Plus size={16}/> Save expense</button>}</div>}
+ <button className="btn primary expense-save" disabled={action.busy}>{action.busy?'Saving…':'Save expense'}</button>}</div>}
  </form></Modal>;
 }

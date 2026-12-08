@@ -6,13 +6,14 @@ import type {Session} from '@supabase/supabase-js';
 import {useForm} from 'react-hook-form';
 import {z} from 'zod';
 import {zodResolver} from '@hookform/resolvers/zod';
-import {ArrowRight,Route as RouteIcon,TrainFront,CarFront,Bus,Wallet,Users,Split,MapPin} from 'lucide-react';
+import {ArrowRight,Route as RouteIcon,TrainFront,CarFront,Bus,Wallet,Users,Split,MapPin,CalendarDays} from 'lucide-react';
 import {dashboard,rpc,snapshot,supabase} from './backend';
 import {money,parseMoney} from './finance';
 import {tripStatus} from './model';
 import {Brand,Empty,ErrorNote,Loading,Modal,useAction} from './ui';
 import {Workspace} from './workspace';
 import './styles.css';
+import './experience.css';
 
 const queryClient=new QueryClient({defaultOptions:{queries:{retry:false,refetchOnWindowFocus:true}}});
 const Auth=createContext<Session|null|undefined>(undefined);
@@ -43,19 +44,29 @@ function Frame({children}:{children:React.ReactNode}){
 }
 function Landing(){
  return <Frame><section className="hero">
-   <div><div className="eyebrow"><CompassDot/> GROUP TRAVEL & SHARED EXPENSES</div><h1>Travel together.<br/><em>Spend fairly.</em></h1><p>Build the route with your group, split costs with the people who shared them, and see exactly what everyone owes.</p>
+   <div className="hero-copy"><p className="eyebrow"><RouteIcon size={15}/> Group travel, planned and shared</p><h1>Travel together.<br/><em>Spend fairly.</em></h1><p>Plan the route with your group. Share expenses with the people who took part. Know who owes what before you get home.</p>
    <div className="row wrap hero-actions"><Link className="btn primary" to="/trips/new">Create your trip <ArrowRight size={17}/></Link><Link className="btn outline" to="/demo">Try live demo</Link></div></div>
-   <div className="preview" aria-label="Rajasthan demo preview"><div className="preview-head"><div><span className="eyebrow">RAJASTHAN DEMO PREVIEW</span><h2>Rajasthan Trip</h2><span>Delhi to Udaipur · 6 days</span></div><MapPin/></div>
-   <div className="preview-body"><div className="preview-route">
-    {[[TrainFront,'Delhi','Train to Jaipur'],[CarFront,'Jaipur','Cab via Ajmer'],[Bus,'Pushkar','Bus to Udaipur']].map(([Icon,name,detail])=>{const ModeIcon=Icon as typeof TrainFront;return <div className="preview-stop" key={String(name)}><span><ModeIcon size={18}/></span><div><strong>{String(name)}</strong><small>{String(detail)}</small></div></div>})}
-   </div><div className="preview-money"><Wallet size={20}/><small>TRIP SPEND</small><strong>₹12,600</strong><div className="preview-bars"><i/><i/><i/></div><small>3 expenses · 4 travellers</small></div></div></div>
- </section><section className="feature-strip">
+   <section className="preview" aria-label="Rajasthan demo preview">
+    <div className="preview-head"><div><span className="eyebrow">Rajasthan demo preview</span><h2>Rajasthan Trip</h2><p><CalendarDays size={15}/> 6 days <span aria-hidden="true">·</span> <Users size={15}/> 4 travellers</p></div><MapPin className="preview-pin" aria-hidden="true"/></div>
+    <div className="preview-body">
+     <ol className="preview-route">
+      {[
+        {Icon:TrainFront,name:'Delhi',detail:'Train to Jaipur'},
+        {Icon:CarFront,name:'Jaipur',detail:'Cab to Ajmer'},
+        {Icon:CarFront,name:'Ajmer',detail:'Cab to Pushkar'},
+        {Icon:Bus,name:'Pushkar',detail:'Bus to Udaipur'},
+        {Icon:MapPin,name:'Udaipur',detail:'Destination'},
+      ].map(({Icon,name,detail})=><li className="preview-stop" key={name}><span><Icon size={17} aria-hidden="true"/></span><div><strong>{name}</strong><small>{detail}</small></div></li>)}
+     </ol>
+     <div className="preview-money"><Wallet size={19} aria-hidden="true"/><small>Group spend</small><strong>₹12,600</strong><div className="preview-bars" aria-hidden="true"><i/><i/><i/></div><small>3 recorded expenses</small><Link to="/demo" className="preview-link">Explore the demo <ArrowRight size={15} aria-hidden="true"/></Link></div>
+    </div>
+   </section>
+ </section><section className="feature-strip" aria-label="How TripSplit works">
   <article><RouteIcon/><h3>Plan every stop</h3><p>Build a shared itinerary and choose transport for each leg.</p></article>
   <article><Users/><h3>Split with the right people</h3><p>Membership dates help keep late joiners out of earlier bills.</p></article>
   <article><Split/><h3>Settle with fewer transfers</h3><p>See who pays whom and bring every balance back to zero.</p></article>
  </section></Frame>
 }
-function CompassDot(){return <span className="status-dot" aria-hidden="true"/>}
 function Protected({children}:{children:React.ReactNode}){
  const session=useContext(Auth),location=useLocation();
  if(session===undefined)return <Frame><Loading/></Frame>;
@@ -101,8 +112,8 @@ function Dashboard(){
  });
  return <Frame><div className="page-head"><div><p className="eyebrow">EXPLORER WORKSPACE</p><h1>My trips</h1></div><div className="row wrap"><button className="btn outline" onClick={()=>void query.refetch()}>Refresh</button><Link className="btn primary" to="/trips/new">New trip</Link></div></div>
  <ErrorNote error={query.error}/>{query.isPending?<Loading/>:query.data?.length?<div className="trip-grid">{query.data.map(({trip,destination,member_count,total_minor,net_minor})=><Link key={trip.id} to={'/trips/'+trip.id} className="card trip-card">
-   <div className="cover"><MapPin/><span>{destination}</span><small>{tripStatus(trip)}</small></div><h2>{trip.name}</h2><p>{trip.start_date} to {trip.end_date} · {member_count} travellers</p>
-   <div className="row between"><span>{money(total_minor,trip.currency)} spent</span><strong>{money(Math.abs(net_minor),trip.currency)} {net_minor<0?'you owe':net_minor>0?'due back':'balance'}</strong></div>
+   <div className="cover"><MapPin size={18} aria-hidden="true"/><span>{destination}</span><small className="pill">{tripStatus(trip)}</small></div><h2>{trip.name}</h2><p>{trip.start_date} to {trip.end_date} · {member_count} travellers</p>
+   <div className="trip-card-totals"><span><small>Group spend</small><strong>{money(total_minor,trip.currency)}</strong></span><span className={net_minor>0?'positive':net_minor<0?'negative':''}><small>{net_minor<0?'You owe':net_minor>0?'Due back':'Your balance'}</small><strong>{money(Math.abs(net_minor),trip.currency)}</strong></span><ArrowRight size={17} aria-hidden="true"/></div>
  </Link>)}</div>:!query.error&&<Empty title="Your next adventure starts here">Create a trip or open an invitation from a trip admin.</Empty>}
  {!confirmSignOut&&<ErrorNote error={action.error}/>}
  <button className="btn ghost guest" disabled={action.busy} onClick={()=>session?.user.is_anonymous?setConfirmSignOut(true):signOut()}>Sign out</button>
@@ -138,12 +149,22 @@ function Join(){
 }
 function TripPage(){
  const {id}=useParams(),session=useContext(Auth),client=useQueryClient();
+ const [connectedTrip,setConnectedTrip]=useState<string>();
  const queryKey=['trip',id,session?.user.id];
- const trip=useQuery({queryKey,queryFn:()=>snapshot(id!),refetchInterval:12000});
+ const trip=useQuery({queryKey,queryFn:()=>snapshot(id!),refetchInterval:id===connectedTrip?60000:12000});
  useEffect(()=>{
    if(!supabase||!id)return;
-   const channel=supabase.channel('trip-'+id).on('postgres_changes',{event:'INSERT',schema:'public',table:'activity_logs',filter:'trip_id=eq.'+id},()=>void client.invalidateQueries({queryKey:['trip',id]})).subscribe();
-   return ()=>{void supabase?.removeChannel(channel)};
+   const backend=supabase;
+   const refreshTrip=()=>void client.invalidateQueries({queryKey:['trip',id]});
+   let active=true;
+   const channel=backend.channel('trip-'+id)
+     .on('postgres_changes',{event:'INSERT',schema:'public',table:'activity_logs',filter:'trip_id=eq.'+id},refreshTrip)
+     .subscribe(status=>{
+       if(!active)return;
+       if(status==='SUBSCRIBED'){setConnectedTrip(id);refreshTrip()}
+       else setConnectedTrip(current=>current===id?undefined:current);
+     });
+   return ()=>{active=false;void backend.removeChannel(channel)};
  },[client,id]);
  if(trip.isPending)return <Frame><Loading/></Frame>;
  if(trip.error&&!trip.data)return <Frame><ErrorNote error={trip.error}/><button className="btn outline" onClick={()=>void trip.refetch()}>Retry</button></Frame>;
