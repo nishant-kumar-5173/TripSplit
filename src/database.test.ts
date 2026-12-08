@@ -96,6 +96,12 @@ describe('PostgreSQL functions and RLS',()=>{
   await expect(call('save_expense($1,$2)',[id,{...p,expense_at:left,override:false}])).rejects.toThrow(/admin eligibility/);
   await call("manage_trip($1,'revoke')",[id]);
   await as(outsider);await expect(call("join_trip($1,'Other')",[invite])).rejects.toThrow(/expired invitation/);
+  await as(admin);
+  const expired=await call<string>("manage_trip($1,'invite')",[id]);
+  await db.exec('reset role');
+  await db.query('update public.trip_invites set expires_at=clock_timestamp() where token=$1',[expired]);
+  await as(outsider);
+  await expect(call("join_trip($1,'Other')",[expired])).rejects.toThrow(/expired invitation/);
   await as(admin);await call("manage_trip($1,'close')",[id]);
   await expect(call('delete_expense($1,$2,$3)',[id,own,0])).rejects.toThrow(/closed/);
   expect((await snap(id)).expenses).toHaveLength(2);

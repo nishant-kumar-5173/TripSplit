@@ -11,7 +11,7 @@ Audit date: 8 December 2026 (India). Scope: the supplied PromptWars master brief
 | Email magic-link delivery and account recovery | NOT VERIFIED | UI and Supabase SDK paths exist. No controlled email inbox was available for delivery, link redemption and recovery. |
 | Create a trip, view dashboard and share data between users | PASS | Browser test creates a trip with origin, destination, dates, INR settings and budget, then loads it through an independent account. |
 | Invite generation, joining, revocation and outsider access denial | PASS | Hosted browser test; PostgreSQL tests cover repeated joins and unauthorized operations. |
-| Invite expiry boundary in production | NOT VERIFIED | SQL compares the stored expiry against the database clock; no seven-day production wait or admin clock manipulation. |
+| Invite expiry and revocation | PASS | PostgreSQL rejects an invite at or after expiry using a controlled timestamp. The hosted browser verifies revocation. A seven-day production soak was outside the run. |
 | Admin/member roles and row-level access | PASS | Hosted outsider test and local PostgreSQL authorization checks cover cross-trip reads, role updates, cross-trip payer/participant rejection and closed-trip writes. This covers the tested paths. |
 | Route endpoints, add/insert/delete, reorder and leg mode | PASS | Browser test inserts Ajmer, selects train, reorders with accessible controls, adds and removes a stop. Unit tests preserve modes only on unaffected adjacent pairs. |
 | Drag gesture, assistive technology, and every physical mobile device | NOT VERIFIED | Keyboard-accessible reorder buttons pass. Full manual drag and screen-reader interop were outside the run. |
@@ -28,6 +28,7 @@ Audit date: 8 December 2026 (India). Scope: the supplied PromptWars master brief
 | Category/day/member analytics and reporting | PASS | Hosted analytics populate from the persisted ledger; CSV contents and clipboard transfers are asserted. Print pagination is not separately verified. |
 | Trip closure | PASS | Hosted guests see closure and controls lock; database tests assert post-closure mutations are rejected. |
 | Secret exposure | PASS | No service-role key or Gemini credential found in the scanned source or build inputs; the browser uses the intended Supabase publishable key. External secret rotation status is not verified. |
+| Dependency disclosures | PASS | `npm audit` returned zero known vulnerabilities at the time of the run. |
 | Desktop, tablet and phone layout smoke checks | PASS | Chrome desktop and emulated tablet/phone runs cover landing, login and populated Rajasthan routes. Native Safari and exhaustive accessibility testing were not performed. |
 | Optional Gemini Copilot | FAIL | Deferred. No simulated AI replies or placeholder Copilot controls ship in the app. |
 | Official PDF-only hidden scenarios | NOT VERIFIED | PDF unavailable. The reproduced criteria in the supplied brief were used. |
