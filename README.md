@@ -55,6 +55,8 @@ Use a development or staging Supabase project for those tests. Set `PLAYWRIGHT_C
 
 The production browser suite signs in with separate guest sessions and creates isolated QA trips. It checks invitation acceptance and revocation, the privacy boundary for an outside guest, budget updates, itinerary insertion and ordering, equal and exact allocations, late-join and departure rules, summaries and balances, and closing the trip. The isolated Rajasthan demo checks the ₹12,600 total, Neha’s ₹300 consumption and the three suggested transfers.
 
+The production suite passed seven scenarios across desktop, tablet, and phone. The three-session collaboration scenario runs on desktop. All ten financial and database tests and the production build also passed.
+
 ```sh
 TRIPSPLIT_E2E_BASE_URL=https://trip-split-tau-three.vercel.app \
 TRIPSPLIT_E2E_SHARED=1 npm run test:e2e -- e2e/tripsplit.spec.ts
@@ -62,11 +64,13 @@ TRIPSPLIT_E2E_SHARED=1 npm run test:e2e -- e2e/tripsplit.spec.ts
 
 ## Screenshots
 
-Captured in Chrome from the local app. The workspace shows the official Rajasthan test scenario.
+Captured in Chrome from the public Vercel deployment. The workspace shows the Rajasthan judge scenario.
 
 ![TripSplit landing page](docs/screenshots/landing.png)
 
 ![Rajasthan demo trip overview](docs/screenshots/rajasthan-demo.png)
+
+See the [itinerary](docs/screenshots/itinerary.png), [analytics](docs/screenshots/analytics.png), [settlement](docs/screenshots/settlement.png), and [phone overview](docs/screenshots/mobile-overview.png).
 
 ## Deploy to Vercel
 

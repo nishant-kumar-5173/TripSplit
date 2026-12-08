@@ -20,6 +20,9 @@ test('Rajasthan demo persists and explains eligibility',async({page},info)=>{
  await page.screenshot({path:info.outputPath('overview.png'),fullPage:true});
   await page.getByRole('link',{name:'1. Explore the route'}).click();
   await expect(page.getByRole('heading',{name:'Ajmer',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Show map'}).click();
+  await expect(page.getByLabel('Map of itinerary stops')).toBeVisible({timeout:20000});
+  await page.getByRole('button',{name:'Hide map'}).click();
   await page.screenshot({path:info.outputPath('itinerary.png'),fullPage:true});
   await page.goBack();
   await page.getByRole('link',{name:'View analytics'}).click();
@@ -48,7 +51,7 @@ test('Rajasthan demo persists and explains eligibility',async({page},info)=>{
 });
 test('two authenticated guests share a route and expense, then close the trip',async({page,browser},info)=>{
  test.skip(!process.env.TRIPSPLIT_E2E_SHARED||info.project.name!=='desktop','Requires a migrated Supabase project and the desktop project.');
- test.setTimeout(90000);
+ test.setTimeout(120000);
  const peerContext=await browser.newContext();
  const outsiderContext=await browser.newContext();
  try{
@@ -94,7 +97,14 @@ test('two authenticated guests share a route and expense, then close the trip',a
   await peer.getByRole('button',{name:'Move stop 2 down'}).click();
   await expect(peer.getByRole('textbox',{name:'Stop 3',exact:true})).toHaveValue('Ajmer');
   await peer.getByRole('button',{name:'Move stop 3 up'}).click();
-  await peer.getByRole('button',{name:'Close dialog'}).click();
+  await peer.getByRole('button',{name:'Add stop',exact:true}).click();
+  await peer.getByRole('textbox',{name:'Stop 4',exact:true}).fill('Temporary stop');
+  await peer.getByRole('button',{name:'Save route'}).click();
+  await expect(page.getByRole('heading',{name:'Temporary stop'})).toBeVisible({timeout:18000});
+  await peer.getByRole('button',{name:'Edit route'}).click();
+  await peer.getByRole('button',{name:'Remove stop'}).last().click();
+  await peer.getByRole('button',{name:'Save route'}).click();
+  await expect(page.getByRole('heading',{name:'Temporary stop'})).toBeHidden({timeout:18000});
   await peer.goto(tripUrl+'/settlement');
   await page.getByRole('button',{name:'Add expense',exact:true}).click();
   await page.getByLabel('Expense title').fill('Shared dinner');
@@ -123,6 +133,19 @@ test('two authenticated guests share a route and expense, then close the trip',a
   await page.getByRole('textbox',{name:'Test Member exact share'}).fill('70');
   await page.getByRole('button',{name:'Save expense'}).click();
   await expect(page.getByRole('dialog',{name:'Add expense'})).toBeHidden();
+  await page.getByRole('link',{name:'Expenses',exact:true}).click();
+  await page.getByRole('button',{name:/^Exact split lodging/}).click();
+  await page.getByLabel('Expense title').fill('Exact split hotel');
+  await page.getByRole('button',{name:'Save expense'}).click();
+  await expect(page.getByRole('button',{name:/^Exact split hotel/})).toBeVisible();
+  await page.getByRole('button',{name:'Add expense',exact:true}).click();
+  await page.getByLabel('Expense title').fill('Temporary QA expense');
+  await page.getByLabel('Amount (INR)').fill('1');
+  await page.getByRole('button',{name:'Save expense'}).click();
+  await page.getByRole('button',{name:/^Temporary QA expense/}).click();
+  await page.getByRole('button',{name:'Delete expense'}).click();
+  await page.getByRole('button',{name:'Confirm deletion'}).click();
+  await expect(page.getByRole('button',{name:/^Temporary QA expense/})).toBeHidden();
   await page.getByRole('link',{name:'People'}).click();
   await page.getByRole('button',{name:'Mark departed'}).click();
   await page.getByRole('button',{name:'Confirm',exact:true}).click();
@@ -154,5 +177,6 @@ test('two authenticated guests share a route and expense, then close the trip',a
   await page.getByRole('button',{name:'Confirm',exact:true}).click();
   await expect(page.getByText(/Trip closed\. The itinerary/)).toBeVisible();
   await expect(peer.getByText(/Trip closed\. The itinerary/)).toBeVisible({timeout:18000});
+  await expect(page.getByRole('button',{name:'Add expense',exact:true})).toBeHidden();
  }finally{await Promise.all([peerContext.close(),outsiderContext.close()])}
 });
