@@ -29,6 +29,7 @@ beforeAll(async()=>{
  for(const id of [admin,member,outsider]) await db.query('insert into auth.users values($1)',[id]);
  await db.exec(readFileSync('supabase/migrations/202612080001_core.sql','utf8'));
  await db.exec(readFileSync('supabase/migrations/202612080002_trip_settings.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/202612080003_lock_historical_allocations.sql','utf8'));
 },30000);
 afterAll(()=>db.close());
 
@@ -76,6 +77,12 @@ describe('PostgreSQL functions and RLS',()=>{
   await expect(call('save_expense($1,$2)',[id,{...p,shares:[{member_id:cross}]}])).rejects.toThrow(/another trip/);
   await expect(call('save_expense($1,$2)',[id,{...p,expense_at:n.joined_at,split_type:'exact',shares:[{member_id:n.id,amount_minor:1}]}])).rejects.toThrow(/sum/);
   const own=await call<string>('save_expense($1,$2)',[id,{...p,expense_at:n.joined_at}]);
+  await as(admin);
+  await call('save_expense($1,$2)',[id,{...p,id:own,revision:0}]);
+  await as(member);
+  await expect(call('save_expense($1,$2)',[id,{...p,id:own,revision:1,amount_minor:20000}])).rejects.toThrow(/admin eligibility/);
+  await expect(call('save_expense($1,$2)',[id,{...p,id:own,revision:1,paid_by_member_id:n.id}])).rejects.toThrow(/admin eligibility/);
+  await call('save_expense($1,$2)',[id,{...p,id:own,revision:1,title:'Dinner receipt',override:false}]);
   await as(admin);
   const settings={name:'Updated trip',start_date:'2026-12-25',end_date:'2026-12-31',budget_minor:80000};
   await call('update_trip_settings($1,$2,$3)',[id,0,settings]);

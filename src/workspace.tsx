@@ -16,11 +16,12 @@ const items=[
  {path:'analytics',label:'Analytics',icon:BarChart3},{path:'settlement',label:'Settle up',icon:Wallet}
 ];
 type Common={data:Snapshot; user:string; refresh:()=>Promise<void>};
-export function Workspace({data,user,refresh}:Common){
+export function Workspace({data,user,refresh,refreshNow,stale}:Common&{refreshNow:()=>Promise<void>;stale:boolean}){
  const {trip}=data,base='/trips/'+trip.id;
  const viewer=data.members.find(m=>m.user_id===user),editable=!!viewer&&!viewer.left_at&&!trip.closed_at;
  const [adding,setAdding]=useState(false),[more,setMore]=useState(false),[notice,setNotice]=useState('');
  const reduced=useReducedMotion();
+ const manualRefresh=useAction();
  function navItem(item:typeof items[number]){
    const Icon=item.icon;
    return <NavLink key={item.path} end={!item.path} to={base+(item.path?'/'+item.path:'')} onClick={()=>setMore(false)}><Icon size={19}/><span>{item.label}</span></NavLink>;
@@ -29,9 +30,11 @@ export function Workspace({data,user,refresh}:Common){
  <aside className="sidebar"><Brand/><Link className="back-link" to="/dashboard">‹ All trips</Link><div className="side-trip"><Compass size={19}/><strong>{trip.name}</strong></div>
  <nav aria-label="Trip navigation">{items.map(navItem)}</nav><div className="side-user"><Avatar name={viewer?.name??'Guest'}/><div><strong>{viewer?.name}</strong><small>{viewer?.role==='admin'?'Trip admin':'Trip member'}</small></div></div></aside>
  <div className="shell-main"><header className="app-header"><Link to="/dashboard">My trips</Link><span aria-hidden="true">/</span><strong>{trip.name}</strong><div className="grow"/>
- <button className="icon-btn" aria-label="Refresh trip" onClick={async()=>{await refresh();setNotice('Trip refreshed');window.setTimeout(()=>setNotice(''),2500)}}><RefreshCw size={18}/></button>
+ <button className="icon-btn" aria-label="Refresh trip" disabled={manualRefresh.busy} onClick={()=>void manualRefresh.run(async()=>{await refreshNow();setNotice('Trip refreshed');window.setTimeout(()=>setNotice(''),2500)})}><RefreshCw size={18}/></button>
  {editable&&<button className="btn primary desktop-add" onClick={()=>setAdding(true)}><Plus size={17}/> Add expense</button>}</header>
  <main id="trip-content" className="app-body">
+ {stale&&<p className="notice" role="status">Could not refresh this trip. Showing the last loaded version.</p>}
+ <ErrorNote error={manualRefresh.error}/>
  {trip.closed_at&&<p className="notice">Trip closed. The itinerary and final finances are available to review.</p>}
  {viewer?.left_at&&<p className="notice">You’ve left this trip. Your past expenses and balances remain visible.</p>}
  <motion.div initial={reduced?false:{opacity:0,y:5}} animate={{opacity:1,y:0}} transition={{duration:.18}}>
@@ -48,7 +51,7 @@ export function Workspace({data,user,refresh}:Common){
  {more&&<div className="mobile-more"><nav aria-label="More trip pages">{items.slice(3).map(navItem)}<Link to="/dashboard">All trips</Link></nav></div>}
  <nav className="mobile-bar" aria-label="Mobile trip navigation">{items.slice(0,3).map(navItem)}{editable&&<button className="mobile-add" onClick={()=>setAdding(true)}><Plus size={21}/>Expense</button>}
  <button className="mobile-action" aria-expanded={more} onClick={()=>setMore(!more)}><Ellipsis size={21}/>More</button></nav>
- {adding&&<ExpenseEditor data={data} user={user} refresh={async()=>{await refresh();setNotice('Expense saved');window.setTimeout(()=>setNotice(''),2500)}} close={()=>setAdding(false)}/>}
+ {adding&&editable&&<ExpenseEditor data={data} user={user} refresh={async()=>{await refresh();setNotice('Expense saved');window.setTimeout(()=>setNotice(''),2500)}} close={()=>setAdding(false)}/>}
  {notice&&<div className="toast" role="status">{notice}</div>}
  </div>;
 }

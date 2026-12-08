@@ -7,7 +7,7 @@
 ## Run locally
 
 1. Use Node.js 22 and run `npm ci`.
-2. In Supabase SQL Editor, run both files in [supabase/migrations](supabase/migrations) in numeric order. With a linked Supabase CLI project, `supabase db push` applies the same migrations.
+2. In a new Supabase project, run every file in [supabase/migrations](supabase/migrations) in numeric order. On an existing project, apply only the pending migrations. With a linked Supabase CLI project that tracks migration history, `supabase db push` applies pending migrations.
 3. In Supabase Authentication, enable **Anonymous Sign-Ins** for guest access and the judge demo. For email magic links, add `http://127.0.0.1:4173/login` and the Vercel login URL to the allowed redirect list. Configure production SMTP if the built-in email rate limits are insufficient.
 4. Copy `.env.example` to `.env.local`. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` with the project URL and publishable key. These two values are public client configuration.
 5. Run `npm run dev` and open `http://127.0.0.1:4173`.
@@ -37,6 +37,7 @@ flowchart LR
 ## Verify
 
 ```sh
+npm run lint
 npm test
 npm run build
 npx playwright install chromium
@@ -55,7 +56,7 @@ Use a development or staging Supabase project for those tests. Set `PLAYWRIGHT_C
 
 The production browser suite signs in with separate guest sessions and creates isolated QA trips. It checks invitation acceptance and revocation, the privacy boundary for an outside guest, budget updates, itinerary insertion and ordering, equal and exact allocations, late-join and departure rules, summaries and balances, and closing the trip. The isolated Rajasthan demo checks the ₹12,600 total, Neha’s ₹300 consumption and the three suggested transfers.
 
-The production suite passed seven scenarios across desktop, tablet, and phone. The three-session collaboration scenario runs on desktop. All ten financial and database tests and the production build also passed.
+See the [evaluation audit](AUDIT.md) for the evidence matrix, fixes, independent Rajasthan calculations, and items that could not be verified. The three-session collaboration scenario runs on desktop.
 
 ```sh
 TRIPSPLIT_E2E_BASE_URL=https://trip-split-tau-three.vercel.app \

@@ -27,9 +27,10 @@ export function ExpenseEditor({data,user,expense,readOnly=false,close,refresh}:{
  const [amountInput,setAmountInput]=useState(expense?decimal(expense.amount_minor):'');
  const [confirmOverride,setOverride]=useState(false),[deleting,setDeleting]=useState(false);
  const action=useAction();
- const occurred=utcValue(at);
- const preserved=(id:string)=>expense?.shares.some(s=>s.member_id===id)&&occurred===new Date(expense.expense_at).toISOString();
- const requiresOverride=!!occurred&&data.members.some(m=>members.includes(m.id)&&exclusion(m,occurred)&&!preserved(m.id));
+ const [payer,setPayer]=useState(expense?.paid_by_member_id??me?.id??'');
+ const sameDate=!!expense&&at===utcInput(expense.expense_at);
+ const occurred=sameDate?expense.expense_at:utcValue(at);
+ const historical=(id:string)=>sameDate?expense?.shares.find(s=>s.member_id===id):undefined;
  const currency=data.trip.currency;
  const title=expense?(readOnly?'Expense details':'Edit expense'):'Add expense';
  const preview=new Map<string,number>();
@@ -40,17 +41,24 @@ export function ExpenseEditor({data,user,expense,readOnly=false,close,refresh}:{
      if(method==='equal'){
        for(const share of equalShares(total,members))preview.set(share.member_id,share.amount_minor);
      }else{
-       remaining=total-members.reduce((sum,id)=>sum+parseMoney(exactInputs[id]||'0',true),0);
+       for(const id of members)preview.set(id,parseMoney(exactInputs[id]||'0',true));
+       remaining=total-[...preview.values()].reduce((sum,amount)=>sum+amount,0);
      }
    }
    catch{ /* The form validates the amount on submit. */ }
  }
+ const requiresOverride=!!occurred&&data.members.some(m=>{
+   if(!members.includes(m.id)||!exclusion(m,occurred))return false;
+   const saved=historical(m.id);
+   return !saved||payer!==expense?.paid_by_member_id||preview.get(m.id)!==saved.amount_minor;
+ });
  return <Modal title={title} close={close}><form className="stack" onSubmit={event=>{
    event.preventDefault();const fields=new FormData(event.currentTarget);
    void action.run(async()=>{
      if(deleting){await rpc('delete_expense',{t:data.trip.id,e:expense!.id,expected:expense!.revision});await refresh();close();return}
      const amount_minor=parseMoney(String(fields.get('amount')));
      if(!occurred)throw new Error('Choose the expense date and time.');
+     if(requiresOverride&&me?.role!=='admin')throw new Error('Ask a trip admin to approve a change to an out-of-period share.');
      if(requiresOverride&&!confirmOverride)throw new Error('Confirm the membership eligibility override.');
      const shares=method==='equal'?equalShares(amount_minor,members):exactShares(amount_minor,members.map(member_id=>({member_id,amount_minor:parseMoney(String(fields.get('share-'+member_id)),true)})));
      await rpc('save_expense',{t:data.trip.id,p:{...Object.fromEntries(fields),id:expense?.id,revision:expense?.revision,amount_minor,expense_at:occurred,split_type:method,is_fixed:fields.has('is_fixed'),override:confirmOverride,shares}});
@@ -65,19 +73,19 @@ export function ExpenseEditor({data,user,expense,readOnly=false,close,refresh}:{
    const next=e.target.value;setAt(next);setOverride(false);
    if(next)setMembers(suggested(utcValue(next)!));
  }} required/></label>
- <label>Paid by<select name="paid_by_member_id" defaultValue={expense?.paid_by_member_id??me?.id}>{data.members.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+ <label>Paid by<select name="paid_by_member_id" value={payer} onChange={e=>{setPayer(e.target.value);setOverride(false)}}>{data.members.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
  <label>Split method<select value={method} onChange={e=>setMethod(e.target.value as typeof method)}><option value="equal">Equal split</option><option value="exact">Exact shares</option></select></label>
  <label className="check"><input type="checkbox" name="is_fixed" defaultChecked={expense?.is_fixed}/> Fixed or advance cost</label>
  <label className="full">Notes<textarea name="notes" maxLength={1000} defaultValue={expense?.notes}/></label>
  <fieldset className="full participants"><legend>Participants</legend>
  {data.members.map(m=>{
    const reason=occurred?exclusion(m,occurred):'Choose an expense date',checked=members.includes(m.id);
-   return <div className="participant" key={m.id}><label className="check"><input type="checkbox" checked={checked} disabled={!!reason&&me?.role!=='admin'&&!preserved(m.id)} onChange={()=>{setOverride(false);setMembers(checked?members.filter(id=>id!==m.id):[...members,m.id])}}/><span>{m.name}<small>{reason||'Eligible at the expense time'}</small></span></label>
+   return <div className="participant" key={m.id}><label className="check"><input type="checkbox" checked={checked} disabled={!!reason&&me?.role!=='admin'&&!historical(m.id)} onChange={()=>{setOverride(false);setMembers(checked?members.filter(id=>id!==m.id):[...members,m.id])}}/><span>{m.name}<small>{reason||'Eligible at the expense time'}</small></span></label>
    {checked&&(method==='exact'?<input aria-label={m.name+' exact share'} name={'share-'+m.id} required inputMode="decimal" value={exactInputs[m.id]??'0.00'} onChange={event=>setExactInputs({...exactInputs,[m.id]:event.target.value})}/>:preview.has(m.id)&&<span>{money(preview.get(m.id)!,currency)}</span>)}</div>;
  })}
  {method==='exact'&&remaining!==null&&<p className="allocation-status" aria-live="polite">{remaining===0?'Shares match the total':money(Math.abs(remaining),currency)+(remaining>0?' left to allocate':' over the total')}</p>}
  </fieldset>
- {requiresOverride&&<label className="full notice check"><input type="checkbox" checked={confirmOverride} onChange={e=>setOverride(e.target.checked)}/> I confirm including members outside their participation dates.</label>}
+ {!readOnly&&requiresOverride&&(me?.role==='admin'?<label className="full notice check"><input type="checkbox" checked={confirmOverride} onChange={e=>setOverride(e.target.checked)}/> I confirm including members outside their participation dates.</label>:<p className="full notice">A trip admin must approve changes to shares outside participation dates.</p>)}
  </fieldset>
  {expense&&<p className="muted">Recorded for {dateTime(expense.expense_at)}.</p>}
  <ErrorNote error={action.error}/>

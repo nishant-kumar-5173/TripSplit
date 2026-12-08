@@ -10,7 +10,7 @@ import {ArrowRight,Route as RouteIcon,TrainFront,CarFront,Bus,Wallet,Users,Split
 import {dashboard,rpc,snapshot,supabase} from './backend';
 import {money,parseMoney} from './finance';
 import {tripStatus} from './model';
-import {Brand,Empty,ErrorNote,Loading,useAction} from './ui';
+import {Brand,Empty,ErrorNote,Loading,Modal,useAction} from './ui';
 import {Workspace} from './workspace';
 import './styles.css';
 
@@ -89,17 +89,29 @@ function Demo(){
    const id=await rpc<string>('create_demo');nav('/trips/'+id);
  }
  return <Frame><section className="card narrow"><p className="eyebrow">GUIDED DEMO</p><h1>Six days in Rajasthan</h1><p>Open your own persisted copy of the official scenario. The four demo travellers are simulated, and changes stay in your copy.</p>
- <ol className="demo-steps"><li>Explore five stops and their transport legs.</li><li>Open Dinner to see why Neha was excluded.</li><li>Review ₹12,600 in spending and three suggested transfers.</li></ol>
+ <ol className="demo-steps"><li>Explore five stops and their transport legs.</li><li>Open Dinner to see why Neha was excluded.</li><li>Review the current spending and suggested transfers.</li></ol>
  <button className="btn primary" disabled={action.busy||session===undefined} onClick={()=>void action.run(start)}>{action.busy?'Creating your demo…':'Open Rajasthan demo'}</button><ErrorNote error={action.error}/></section></Frame>;
 }
 function Dashboard(){
- const session=useContext(Auth),query=useQuery({queryKey:['dashboard',session?.user.id],queryFn:dashboard,refetchInterval:15000});
+ const session=useContext(Auth),action=useAction(),query=useQuery({queryKey:['dashboard',session?.user.id],queryFn:dashboard,refetchInterval:15000});
+ const [confirmSignOut,setConfirmSignOut]=useState(false);
+ const signOut=()=>void action.run(async()=>{
+  const result=await supabase?.auth.signOut({scope:'local'});
+  if(result?.error)throw result.error;
+ });
  return <Frame><div className="page-head"><div><p className="eyebrow">EXPLORER WORKSPACE</p><h1>My trips</h1></div><div className="row wrap"><button className="btn outline" onClick={()=>void query.refetch()}>Refresh</button><Link className="btn primary" to="/trips/new">New trip</Link></div></div>
  <ErrorNote error={query.error}/>{query.isPending?<Loading/>:query.data?.length?<div className="trip-grid">{query.data.map(({trip,destination,member_count,total_minor,net_minor})=><Link key={trip.id} to={'/trips/'+trip.id} className="card trip-card">
    <div className="cover"><MapPin/><span>{destination}</span><small>{tripStatus(trip)}</small></div><h2>{trip.name}</h2><p>{trip.start_date} to {trip.end_date} · {member_count} travellers</p>
    <div className="row between"><span>{money(total_minor,trip.currency)} spent</span><strong>{money(Math.abs(net_minor),trip.currency)} {net_minor<0?'you owe':net_minor>0?'due back':'balance'}</strong></div>
  </Link>)}</div>:!query.error&&<Empty title="Your next adventure starts here">Create a trip or open an invitation from a trip admin.</Empty>}
- <button className="btn ghost guest" onClick={()=>void supabase?.auth.signOut()}>Sign out</button></Frame>;
+ {!confirmSignOut&&<ErrorNote error={action.error}/>}
+ <button className="btn ghost guest" disabled={action.busy} onClick={()=>session?.user.is_anonymous?setConfirmSignOut(true):signOut()}>Sign out</button>
+ {confirmSignOut&&<Modal title="Sign out of this guest session?" close={()=>setConfirmSignOut(false)}>
+  <p>Signing out removes this browser’s access to trips tied to this guest account.</p>
+  <ErrorNote error={action.error}/>
+  <div className="row wrap"><button className="btn outline" onClick={()=>setConfirmSignOut(false)}>Stay signed in</button>
+  <button className="btn danger" disabled={action.busy} onClick={signOut}>Confirm sign out</button></div>
+ </Modal>}</Frame>;
 }
 const tripForm=z.object({name:z.string().trim().min(1).max(100),origin:z.string().trim().min(1).max(120),destination:z.string().trim().min(1).max(120),display_name:z.string().trim().min(1).max(80),start_date:z.string().date(),end_date:z.string().date(),currency:z.enum(['INR','USD','EUR','GBP']),budget:z.string(),description:z.string().max(1000)}).refine(p=>p.end_date>=p.start_date,{path:['end_date'],message:'End date must be on or after the start date.'});
 function NewTrip(){
@@ -134,8 +146,10 @@ function TripPage(){
    return ()=>{void supabase?.removeChannel(channel)};
  },[client,id]);
  if(trip.isPending)return <Frame><Loading/></Frame>;
- if(trip.error)return <Frame><ErrorNote error={trip.error}/><button className="btn outline" onClick={()=>void trip.refetch()}>Retry</button></Frame>;
+ if(trip.error&&!trip.data)return <Frame><ErrorNote error={trip.error}/><button className="btn outline" onClick={()=>void trip.refetch()}>Retry</button></Frame>;
  if(!trip.data)return <Frame><Empty title="Trip unavailable"><Link to="/dashboard">Back to my trips</Link></Empty></Frame>;
- return <Workspace key={id} data={trip.data} user={session!.user.id} refresh={async()=>{await Promise.all([trip.refetch(),client.invalidateQueries({queryKey:['dashboard']})])}}/>;
+ return <Workspace key={id} data={trip.data} user={session!.user.id} stale={!!trip.error}
+  refreshNow={async()=>{await trip.refetch({throwOnError:true})}}
+  refresh={async()=>{await Promise.all([trip.refetch(),client.invalidateQueries({queryKey:['dashboard']})])}}/>;
 }
 createRoot(document.getElementById('root')!).render(<QueryClientProvider client={queryClient}><BrowserRouter><App/></BrowserRouter></QueryClientProvider>);

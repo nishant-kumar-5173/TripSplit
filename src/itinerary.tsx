@@ -22,13 +22,13 @@ export function Itinerary({data,editable,refresh}:{data:Snapshot;editable:boolea
  {showMap&&<Suspense fallback={<Loading/>}><RouteMap stops={data.stops}/></Suspense>}
  <section className="card timeline">{data.stops.map((s,i)=>{
    const next=data.stops[i+1],mode=next?legs[legKey(s.id,next.id)]:null,Icon=mode?icons[mode]:null;
-   const hours=s.arrival_at&&s.departure_at?(Date.parse(s.departure_at)-Date.parse(s.arrival_at))/3600000:null;
+   const minutes=s.arrival_at&&s.departure_at?Math.round((Date.parse(s.departure_at)-Date.parse(s.arrival_at))/60000):null;
    return <div key={s.id}><div className="stop-row"><span className="stop-icon"><MapPin size={19}/></span><div>
      <small className="eyebrow">{i===0?'ORIGIN':i===data.stops.length-1?'FINAL DESTINATION':'STOPOVER'}</small><h2>{s.name}</h2>
-     <p>{s.arrival_at?'Arrive '+dateTime(s.arrival_at):''}{s.departure_at?<><br/>Depart {dateTime(s.departure_at)}</>:null}{hours!==null?<><br/>Stay: {Math.floor(hours)}h {Math.round(hours*60)%60}m</>:null}</p>
+     <p>{s.arrival_at?'Arrive '+dateTime(s.arrival_at):''}{s.departure_at?<><br/>Depart {dateTime(s.departure_at)}</>:null}{minutes!==null?<><br/>Stay: {Math.floor(minutes/60)}h {minutes%60}m</>:null}</p>
      {s.notes&&<p>{s.notes}</p>}</div></div>
      {mode&&Icon&&<div className="leg"><Icon size={18}/><strong>{modes[mode]}</strong><span>to {next?.name}</span></div>}</div>;
- })}</section>{editing&&<RouteEditor data={data} refresh={refresh} close={()=>setEditing(false)}/>}</>;
+ })}</section>{editing&&editable&&<RouteEditor data={data} refresh={refresh} close={()=>setEditing(false)}/>}</>;
 }
 function RouteEditor({data,close,refresh}:{data:Snapshot;close:()=>void;refresh:()=>Promise<void>}){
  const [stops,setStops]=useState(data.stops),[version]=useState(data.trip.route_version);

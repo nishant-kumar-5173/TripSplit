@@ -6,6 +6,7 @@ test('workspace renders and edits a persisted demo against local PostgreSQL',asy
  test.setTimeout(60000);
  test.skip(browserName!=='chromium'||!!process.env.TRIPSPLIT_E2E_BASE_URL,'Local PostgreSQL fixture only');
  const db=new PGlite();
+ let snapshotUnavailable=false;
  const id='00000000-0000-4000-8000-000000000001';
  const uid={id,aud:'authenticated',role:'authenticated',is_anonymous:true,app_metadata:{},user_metadata:{},created_at:new Date().toISOString()};
  const encode=(value:object)=>Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -18,7 +19,7 @@ test('workspace renders and edits a persisted demo against local PostgreSQL',asy
    grant usage on schema auth to authenticated,anon;
   `);
   await db.query('insert into auth.users values($1)',[id]);
-  for(const file of ['202612080001_core.sql','202612080002_trip_settings.sql'])await db.exec(readFileSync('supabase/migrations/'+file,'utf8'));
+  for(const file of ['202612080001_core.sql','202612080002_trip_settings.sql','202612080003_lock_historical_allocations.sql'])await db.exec(readFileSync('supabase/migrations/'+file,'utf8'));
   await db.exec('set role authenticated');
   // Isolate test authentication and the HTTP transport. All trip RPCs execute the production SQL.
   await page.route('**/auth/v1/signup',route=>route.fulfill({json:{access_token:token,refresh_token:'test-only',expires_in:3600,expires_at:expiry,token_type:'bearer',user:uid}}));
@@ -32,6 +33,7 @@ test('workspace renders and edits a persisted demo against local PostgreSQL',asy
      save_expense:{sql:'save_expense($1,$2)',params:[body.t,body.p]}
    };
    const method=methods[name as keyof typeof methods];
+   if(name==='trip_snapshot'&&snapshotUnavailable){await route.fulfill({status:503,json:{message:'Temporary database failure'}});return}
    if(!method){await route.fulfill({status:404,json:{message:'RPC outside the test scenario'}});return}
    try{
     const result=await db.query<{response:unknown}>('select '+method.sql+' as response',method.params);
@@ -58,6 +60,14 @@ test('workspace renders and edits a persisted demo against local PostgreSQL',asy
   await page.getByLabel('Expense title').fill('Group dinner');
   await page.getByRole('button',{name:'Save expense'}).click();
   await expect(page.getByRole('button',{name:/Group dinner/})).toBeVisible();
+  snapshotUnavailable=true;
+  await page.getByRole('button',{name:'Refresh trip'}).click();
+  await expect(page.getByRole('alert')).toContainText('Temporary database failure');
+  await expect(page.getByRole('button',{name:/Group dinner/})).toBeVisible();
+  await expect(page.getByText('Trip refreshed',{exact:true})).toBeHidden();
+  snapshotUnavailable=false;
+  await page.getByRole('button',{name:'Refresh trip'}).click();
+  await expect(page.getByText('Trip refreshed',{exact:true})).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button',{name:/Group dinner/})).toBeVisible();
  }finally{await db.close()}

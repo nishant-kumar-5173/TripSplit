@@ -27,6 +27,16 @@ test('Rajasthan demo persists and explains eligibility',async({page},info)=>{
   await page.goBack();
   await page.getByRole('link',{name:'View analytics'}).click();
   await expect(page.getByRole('table').getByRole('row',{name:/^Neha/})).toContainText('₹300.00',{timeout:20000});
+  const expectedLedger=[
+    ['Aman','₹9,000.00','₹4,100.00','₹4,900.00'],
+    ['Riya','₹2,400.00','₹4,100.00','-₹1,700.00'],
+    ['Karan','₹1,200.00','₹4,100.00','-₹2,900.00'],
+    ['Neha','₹0.00','₹300.00','-₹300.00'],
+  ];
+  for(const [name,...amounts] of expectedLedger){
+    const row=page.getByRole('table').getByRole('row',{name:new RegExp('^'+name)});
+    expect(await row.getByRole('cell').allTextContents()).toEqual(amounts);
+  }
   const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Download expense CSV'}).click()]);
   const csv=await readFile((await download.path())!,'utf8');
   expect(csv).toContain('9000.00');
@@ -35,7 +45,12 @@ test('Rajasthan demo persists and explains eligibility',async({page},info)=>{
   await page.goBack();
   await page.getByRole('link',{name:'3. Review transfers'}).click();
   await expect(page.getByRole('heading',{name:'3 suggested transfers'})).toBeVisible();
-  await expect(page.getByText('₹2,900.00',{exact:true}).first()).toBeVisible();
+  const transferPanel=page.locator('section').filter({has:page.getByRole('heading',{name:'3 suggested transfers'})});
+  for(const [name,amount] of [['Riya','₹1,700.00'],['Karan','₹2,900.00'],['Neha','₹300.00']]){
+    const row=transferPanel.locator('.transfer').filter({hasText:name});
+    await expect(row).toContainText('Aman');
+    await expect(row).toContainText(amount);
+  }
   await page.context().grantPermissions(['clipboard-read','clipboard-write']);
   await page.getByRole('button',{name:'Copy settlement summary'}).click();
   await expect(page.getByRole('status')).toHaveText('Copied');
@@ -56,6 +71,11 @@ test('two authenticated guests share a route and expense, then close the trip',a
  const outsiderContext=await browser.newContext();
  try{
   const peer=await peerContext.newPage();
+  let activityEvents=0;
+  peer.on('websocket',socket=>socket.on('framereceived',({payload})=>{
+    const message=String(payload);
+    if(message.includes('postgres_changes')&&message.includes('activity_logs'))activityEvents++;
+  }));
   await page.goto('/trips/new');
   await page.getByRole('button',{name:'Continue as guest'}).click();
   const name='TripSplit QA '+Date.now();
@@ -86,13 +106,20 @@ test('two authenticated guests share a route and expense, then close the trip',a
   await expect(peer.getByRole('heading',{name:'Trip budget'})).toBeVisible({timeout:18000});
   await page.getByRole('link',{name:'Itinerary',exact:true}).click();
   await peer.getByRole('link',{name:'Itinerary',exact:true}).click();
+  await page.getByRole('button',{name:'Edit route'}).click();
+  await page.getByRole('textbox',{name:'Stop 1',exact:true}).fill('Unsaved version');
+  const previousActivity=activityEvents;
   await peer.getByRole('button',{name:'Edit route'}).click();
   await peer.getByRole('button',{name:'Insert stop'}).click();
   await peer.getByRole('textbox',{name:'Stop 2',exact:true}).fill('Ajmer');
   await peer.getByRole('combobox',{name:'Transport to Ajmer'}).selectOption('train');
   await peer.getByRole('button',{name:'Save route'}).click();
-  await expect(page.getByRole('heading',{name:'Ajmer'})).toBeVisible({timeout:18000});
+  await expect(page.getByRole('alert')).toContainText('The route changed',{timeout:18000});
+  await expect(page.getByRole('button',{name:'Save route'})).toBeDisabled();
+  await page.getByRole('button',{name:'Close dialog'}).click();
+  await expect(page.getByRole('heading',{name:'Ajmer'})).toBeVisible();
   await expect(page.getByText('Train',{exact:true})).toBeVisible();
+  await expect.poll(()=>activityEvents,{timeout:18000}).toBeGreaterThan(previousActivity);
   await peer.getByRole('button',{name:'Edit route'}).click();
   await peer.getByRole('button',{name:'Move stop 2 down'}).click();
   await expect(peer.getByRole('textbox',{name:'Stop 3',exact:true})).toHaveValue('Ajmer');
@@ -178,5 +205,11 @@ test('two authenticated guests share a route and expense, then close the trip',a
   await expect(page.getByText(/Trip closed\. The itinerary/)).toBeVisible();
   await expect(peer.getByText(/Trip closed\. The itinerary/)).toBeVisible({timeout:18000});
   await expect(page.getByRole('button',{name:'Add expense',exact:true})).toBeHidden();
+  await page.getByRole('link',{name:'My trips',exact:true}).click();
+  await expect(page.getByRole('link',{name:new RegExp(name)})).toBeVisible();
+  await page.getByRole('button',{name:'Sign out',exact:true}).click();
+  await expect(page.getByRole('dialog',{name:'Sign out of this guest session?'})).toBeVisible();
+  await page.getByRole('button',{name:'Confirm sign out'}).click();
+  await expect(page).toHaveURL(/\/login\?next=/);
  }finally{await Promise.all([peerContext.close(),outsiderContext.close()])}
 });

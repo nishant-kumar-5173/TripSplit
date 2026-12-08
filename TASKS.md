@@ -12,4 +12,9 @@
 - [x] Push the source to the TripSplit GitHub repository
 - [x] Verify the public Vercel deployment against live Supabase with isolated QA accounts
 - [x] Add live exact-share feedback, CSV export and a copyable settlement summary
+- [x] Lock edits to out-of-period allocations behind explicit admin approval (migration 003)
+- [x] Preserve the trip workspace during refresh failures and show actionable errors
+- [x] Add TypeScript linting and publish the evaluator verification matrix in AUDIT.md
+- [ ] Verify PDF-only cases when the official PDF is supplied
+- [ ] Test email magic-link delivery with a controlled inbox
 - [ ] Optional Gemini integration, deferred until after hosted core verification
