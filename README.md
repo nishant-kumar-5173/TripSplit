@@ -51,6 +51,8 @@ TRIPSPLIT_E2E_SHARED=1 npm run test:e2e
 
 Use a development or staging Supabase project for those tests. Set `PLAYWRIGHT_CHANNEL=chrome` to use installed Google Chrome. Browser screenshots are written under `test-results/`.
 
+The hosted Supabase integration passed in Chrome with two separate guest sessions. The test created and joined a trip, shared a budget and itinerary update, recorded an expense, checked settlement, and verified that both sessions saw the trip close.
+
 ## Screenshots
 
 Captured in Chrome from the local app. The workspace shows the official Rajasthan test scenario.
@@ -65,4 +67,4 @@ Captured in Chrome from the local app. The workspace shows the official Rajastha
 2. Set both public Supabase variables in Vercel and deploy. Add the deployment URL to Supabase's redirect allowlist.
 3. Open the deployment in two separate browsers. Test guest sign-in, creation, invitation joining, route and expense propagation, and closure. Verify `/demo` in a fresh browser.
 
-Hosted collaboration needs the Supabase migrations and anonymous sign-ins enabled. Public deployment requires a Vercel project with authorized source access. The optional Gemini Copilot is deferred. Core features use React, TypeScript, Vite, Tailwind, Supabase, Leaflet, Recharts, dnd-kit and other open-source packages declared in `package.json`. The application was developed with AI assistance.
+Hosted collaboration needs the Supabase migrations and anonymous sign-ins enabled. Public Vercel deployment is pending. The optional Gemini Copilot is deferred. Core features use React, TypeScript, Vite, Tailwind, Supabase, Leaflet, Recharts, dnd-kit and other open-source packages declared in `package.json`. The application was developed with AI assistance.
