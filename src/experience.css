@@ -175,6 +175,7 @@ h2 { line-height: 1.2; }
 .expense-amount svg { position: absolute; left: .7rem; color: var(--green); pointer-events: none; }
 .expense-amount input:not([type=checkbox]) { padding-left: 2.2rem; background: #f0f5ed; font-size: 1.03rem; font-weight: 750; }
 .participant { padding: .42rem .5rem; border-radius: .55rem; margin: .2rem 0; min-height: 48px; }
+.participant-hint { padding: .2rem .5rem .4rem; }
 .participant[data-selected=true] { background: #edf3eb; }
 .participant .check { min-height: 40px; }
 .expense-footer { padding-top: .8rem; border-top: 1px solid var(--line); }

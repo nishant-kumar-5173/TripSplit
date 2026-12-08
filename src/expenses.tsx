@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useId,useState} from 'react';
 import {Bike,Hotel,ReceiptText,ShoppingBag,Sparkles,Utensils,Wallet} from 'lucide-react';
 import {rpc} from './backend';
 import {decimal,equalShares,exactShares,exclusion,money,parseMoney} from './finance';
@@ -31,6 +31,7 @@ export function ExpenseEditor({data,user,expense,readOnly=false,close,refresh}:{
  const [amountInput,setAmountInput]=useState(expense?decimal(expense.amount_minor):'');
  const [confirmOverride,setOverride]=useState(false),[deleting,setDeleting]=useState(false);
  const action=useAction();
+ const participantHintId=useId();
  const [payer,setPayer]=useState(expense?.paid_by_member_id??me?.id??'');
  const sameDate=!!expense&&at===utcInput(expense.expense_at);
  const occurred=sameDate?expense.expense_at:utcValue(at);
@@ -80,7 +81,8 @@ export function ExpenseEditor({data,user,expense,readOnly=false,close,refresh}:{
  <label>Paid by<select name="paid_by_member_id" value={payer} onChange={e=>{setPayer(e.target.value);setOverride(false)}}>{data.members.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
  <label>Split method<select value={method} onChange={e=>setMethod(e.target.value as typeof method)}><option value="equal">Equal split</option><option value="exact">Exact shares</option></select></label>
  <label className="check"><input type="checkbox" name="is_fixed" defaultChecked={expense?.is_fixed}/> Fixed or advance cost</label>
- <fieldset className="full participants"><legend>Participants</legend>
+ <fieldset className="full participants" aria-describedby={participantHintId}><legend>Participants</legend>
+ <p className="muted participant-hint" id={participantHintId}>{expense?'This expense shows its recorded participants.':'Suggested participants were members at the expense time. You can uncheck anyone who did not share this cost.'}</p>
  {data.members.map(m=>{
    const reason=occurred?exclusion(m,occurred):'Choose an expense date',checked=members.includes(m.id);
    return <div className="participant" data-selected={checked} key={m.id}><label className="check"><input type="checkbox" checked={checked} disabled={!!reason&&me?.role!=='admin'&&!historical(m.id)} onChange={()=>{setOverride(false);setMembers(checked?members.filter(id=>id!==m.id):[...members,m.id])}}/><span>{m.name}<small>{reason||'Eligible at the expense time'}</small></span></label>

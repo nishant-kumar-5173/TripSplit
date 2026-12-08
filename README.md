@@ -6,6 +6,14 @@
 
 [Evaluation matrix and reproducible evidence](EVALUATION.md)
 
+## Challenge and approach
+
+**Chosen challenge:** TripSplit group travel planning and expense fairness. The supplied brief gives the challenge name, but no separate official vertical or persona label. The intended users are trip organizers and travellers whose plans and participation change mid-trip.
+
+Group chats make it hard to keep the itinerary and the money in sync. TripSplit gives the group one shared route and ledger. For each expense it suggests participants using the expense timestamp and their actual membership dates, explains each exclusion, and lets an admin explicitly approve an exception. Each leg has its own travel mode. The settlement view nets payments against shares and suggests who should pay whom. Budgets provide spend alerts and remaining amounts. These decisions use deterministic rules.
+
+**Workflow:** Create a trip, invite travellers, plan the stops, record expenses, review balances, then close the trip to preserve its report. Membership dates use UTC, each trip uses one base currency, and settlement suggestions are completed outside TripSplit. The Rajasthan demo is explicitly labelled and runs in an isolated trip.
+
 ## Run locally
 
 1. Use Node.js 22 and run `npm ci`.
@@ -60,7 +68,7 @@ The production browser suite signs in with separate guest sessions and creates i
 
 See [EVALUATION.md](EVALUATION.md) for the evidence matrix, independent Rajasthan calculations, coverage scope, performance measurements and items that could not be verified. The three-session collaboration scenario runs on desktop.
 
-Release verification passed 11 financial/database tests, 8 local browser scenarios, and 3 production desktop scenarios, including live Supabase collaboration.
+Release verification passed 12 financial/database tests and 8 local browser scenarios. The prior production verification covered three desktop scenarios including live Supabase collaboration. See the evaluation report for deployment evidence.
 
 ```sh
 TRIPSPLIT_E2E_BASE_URL=https://trip-split-tau-three.vercel.app \
@@ -87,6 +95,12 @@ See the [itinerary](docs/screenshots/itinerary.png), [analytics](docs/screenshot
 | Testing | Financial and SQL regressions, a complete Rajasthan reconciliation, hosted multi-session workflow and local browser tests |
 | Accessibility | Keyboard route ordering, mobile menu and modal focus, table summaries, reduced motion, and axe checks at four viewport sizes |
 | Problem alignment | Persistent shared itineraries, date-aware participation, deterministic balances, reporting and settlement |
+
+## Submission checklist
+
+- This repository is public and uses one remote branch, `main`.
+- The source, lockfile, database migrations, tests, and deployment configuration are tracked. Generated output, dependencies, caches, and local environment secrets are excluded.
+- The organizer allows at most two submission attempts. Submit manually and check how many attempts you have left in the organizer portal.
 
 ## Deploy to Vercel
 

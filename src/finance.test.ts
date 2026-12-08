@@ -13,6 +13,16 @@ describe('integer money',()=>{
   expect(equalShares(120,['b','a']).map(s=>s.amount_minor)).toEqual([60,60]);
   for(const ids of [[],['a','a']])expect(()=>equalShares(100,ids)).toThrow();
  });
+ it('conserves every minor unit at the maximum per-expense amount',()=>{
+  const max=parseMoney('10000000000.00');
+  const shares=equalShares(max,['d','c','a']);
+  expect(shares).toEqual([
+    {member_id:'a',amount_minor:333333333334},
+    {member_id:'c',amount_minor:333333333333},
+    {member_id:'d',amount_minor:333333333333},
+  ]);
+  expect(shares.reduce((sum,share)=>sum+share.amount_minor,0)).toBe(max);
+ });
  it('checks exact allocation totals and permits zero shares',()=>{
   const shares=[{member_id:'a',amount_minor:3},{member_id:'b',amount_minor:0}];
   expect(exactShares(3,shares)).toEqual(shares);

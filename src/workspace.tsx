@@ -137,7 +137,7 @@ function Settlement({data}:{data:Snapshot}){
    setCopied(false);
    try{await navigator.clipboard.writeText(summary);setCopied(true)}catch{setSharing(true)}
  }
- return <><div className="page-head"><div><h1>Settle up</h1><p>Suggested transfers based on recorded payments and shares.</p></div>
+ return <><div className="page-head"><div><h1>Settle up</h1><p>TripSplit nets what each traveller paid against their expense shares, then matches who owes with who should receive money.</p></div>
  {transfers.length>0&&<div className="row wrap"><button className="btn outline" onClick={()=>void copy()}>Copy settlement summary</button>{copied&&<span role="status">Copied</span>}</div>}</div>
  <div className="chart-grid settlement-grid"><section className="card settlement"><div className="row between wrap"><h2>{transfers.length} suggested {transfers.length===1?'transfer':'transfers'}</h2><span className="pill">{optimal?'Minimum transfers':'Simplified transfers'}</span></div>
  {transfers.length?<ol className="transfer-list">{transfers.map(t=><li className="transfer" key={t.from+':'+t.to}><span className="transfer-party"><small>Pays</small><span>{names.get(t.from)}</span></span><ArrowRight size={17} aria-label="to"/><span className="transfer-party"><small>Receives</small><span>{names.get(t.to)}</span></span><strong>{money(t.amount,currency)}</strong></li>)}</ol>:<div className="settled-empty"><Wallet size={23} aria-hidden="true"/><p>Everyone is even. No transfers are needed.</p></div>}</section>
