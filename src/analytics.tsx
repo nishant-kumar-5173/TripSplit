@@ -2,6 +2,7 @@ import {Bar,BarChart,CartesianGrid,Cell,Legend,Pie,PieChart,ResponsiveContainer,
 import {money,summarize} from './finance';
 import type {Snapshot} from './model';
 import {Empty} from './ui';
+import {downloadExpenseCsv} from './reporting';
 const palette=['#08765b','#ce7b13','#466eb1','#8c60a5','#4f8d81','#7a6a50'];
 export default function Analytics({data}:{data:Snapshot}){
  const {people,total,categories,days}=summarize(data.members,data.expenses),currency=data.trip.currency;
@@ -9,7 +10,8 @@ export default function Analytics({data}:{data:Snapshot}){
  const categoryData=Object.entries(categories).map(([name,value])=>({name,value}));
  const dayData=Object.entries(days).sort(([a],[b])=>a.localeCompare(b)).map(([day,value])=>({day,value}));
  return <><div className="page-head"><div><h1>Analytics</h1><p>What the group spent, who paid, and who shared each cost.</p></div>
- <button className="btn outline" onClick={()=>window.print()}>Print report</button></div>
+ <div className="row wrap">{data.expenses.length>0&&<button className="btn outline" onClick={()=>downloadExpenseCsv(data)}>Download expense CSV</button>}
+ <button className="btn outline" onClick={()=>window.print()}>Print report</button></div></div>
  <section className="metric-grid"><article className="card metric"><small>Total trip cost</small><strong>{display(total)}</strong></article>
  <article className="card metric"><small>Expenses</small><strong>{data.expenses.length}</strong></article>
  {data.trip.budget_minor!==null&&<article className="card metric"><small>{total>data.trip.budget_minor?'Over budget':'Budget remaining'}</small><strong>{display(Math.abs(data.trip.budget_minor-total))}</strong></article>}</section>

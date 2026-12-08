@@ -23,6 +23,7 @@ export function ExpenseEditor({data,user,expense,readOnly=false,close,refresh}:{
  const suggested=(value:string)=>data.members.filter(m=>!exclusion(m,value)).map(m=>m.id);
  const [members,setMembers]=useState<string[]>(()=>expense?expense.shares.map(s=>s.member_id):suggested(new Date().toISOString()));
  const [method,setMethod]=useState(expense?.split_type??'equal');
+ const [exactInputs,setExactInputs]=useState<Record<string,string>>(()=>Object.fromEntries((expense?.shares??[]).map(share=>[share.member_id,decimal(share.amount_minor)])));
  const [amountInput,setAmountInput]=useState(expense?decimal(expense.amount_minor):'');
  const [confirmOverride,setOverride]=useState(false),[deleting,setDeleting]=useState(false);
  const action=useAction();
@@ -32,8 +33,16 @@ export function ExpenseEditor({data,user,expense,readOnly=false,close,refresh}:{
  const currency=data.trip.currency;
  const title=expense?(readOnly?'Expense details':'Edit expense'):'Add expense';
  const preview=new Map<string,number>();
- if(method==='equal'&&members.length&&amountInput){
-   try{for(const share of equalShares(parseMoney(amountInput),members))preview.set(share.member_id,share.amount_minor)}
+ let remaining:number|null=null;
+ if(members.length&&amountInput){
+   try{
+     const total=parseMoney(amountInput);
+     if(method==='equal'){
+       for(const share of equalShares(total,members))preview.set(share.member_id,share.amount_minor);
+     }else{
+       remaining=total-members.reduce((sum,id)=>sum+parseMoney(exactInputs[id]||'0',true),0);
+     }
+   }
    catch{ /* The form validates the amount on submit. */ }
  }
  return <Modal title={title} close={close}><form className="stack" onSubmit={event=>{
@@ -64,8 +73,9 @@ export function ExpenseEditor({data,user,expense,readOnly=false,close,refresh}:{
  {data.members.map(m=>{
    const reason=occurred?exclusion(m,occurred):'Choose an expense date',checked=members.includes(m.id);
    return <div className="participant" key={m.id}><label className="check"><input type="checkbox" checked={checked} disabled={!!reason&&me?.role!=='admin'&&!preserved(m.id)} onChange={()=>{setOverride(false);setMembers(checked?members.filter(id=>id!==m.id):[...members,m.id])}}/><span>{m.name}<small>{reason||'Eligible at the expense time'}</small></span></label>
-   {checked&&(method==='exact'?<input aria-label={m.name+' exact share'} name={'share-'+m.id} required inputMode="decimal" defaultValue={decimal(expense?.shares.find(s=>s.member_id===m.id)?.amount_minor??0)}/>:preview.has(m.id)&&<span>{money(preview.get(m.id)!,currency)}</span>)}</div>;
+   {checked&&(method==='exact'?<input aria-label={m.name+' exact share'} name={'share-'+m.id} required inputMode="decimal" value={exactInputs[m.id]??'0.00'} onChange={event=>setExactInputs({...exactInputs,[m.id]:event.target.value})}/>:preview.has(m.id)&&<span>{money(preview.get(m.id)!,currency)}</span>)}</div>;
  })}
+ {method==='exact'&&remaining!==null&&<p className="allocation-status" aria-live="polite">{remaining===0?'Shares match the total':money(Math.abs(remaining),currency)+(remaining>0?' left to allocate':' over the total')}</p>}
  </fieldset>
  {requiresOverride&&<label className="full notice check"><input type="checkbox" checked={confirmOverride} onChange={e=>setOverride(e.target.checked)}/> I confirm including members outside their participation dates.</label>}
  </fieldset>

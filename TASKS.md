@@ -10,5 +10,6 @@
 - [x] Apply both migrations and enable anonymous sign-ins in hosted Supabase
 - [x] Verify two independent guest sessions against hosted Supabase through settings, route edits, expense sharing, settlement, and closure
 - [x] Push the source to the TripSplit GitHub repository
-- [ ] Verify a public Vercel deployment (requires a linked Vercel project)
+- [x] Verify the public Vercel deployment against live Supabase with isolated QA accounts
+- [x] Add live exact-share feedback, CSV export and a copyable settlement summary
 - [ ] Optional Gemini integration, deferred until after hosted core verification

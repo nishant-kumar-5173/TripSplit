@@ -2,6 +2,8 @@
 
 **Travel together. Spend fairly.** TripSplit is a shared itinerary and expense workspace for PromptWars. Plan consecutive travel legs, capture who actually shared each expense, and review how the group can settle.
 
+**[Open the production app](https://trip-split-tau-three.vercel.app)** · **[Try the Rajasthan demo](https://trip-split-tau-three.vercel.app/demo)**
+
 ## Run locally
 
 1. Use Node.js 22 and run `npm ci`.
@@ -30,7 +32,7 @@ flowchart LR
 - **Membership.** A traveller is eligible from their actual joining time up to, but excluding, their departure time. The comparison uses the expense timestamp. Overrides require an admin, an explicit confirmation and an activity record. Historical shares stay recorded after membership changes.
 - **Balances.** A person's net balance is their total paid minus their allocated consumption. For up to 12 nonzero balances, settlement maximizes independent zero-sum groups using subset dynamic programming in worst-case O(3ⁿ) time and O(2ⁿ) space. Above that limit deterministic greedy matching runs in O(n log n) and uses at most n−1 transfers. All transfers are suggestions.
 - **Permissions.** RLS scopes reads to trip members. Guest and email users use the same permissions. RPCs own writes and enforce active memberships, admin permissions and closure. Trip updates generate safe activity events, which trigger a realtime refresh. Polling also refreshes open trip pages.
-- **Reporting.** Analytics show categories, daily totals, contributions and consumption. Budget use and alerts are derived from persisted spending. The analytics page has a printable report.
+- **Reporting.** Analytics show categories, daily totals, contributions and consumption. Budget use and alerts are derived from persisted spending. Travellers can print the report, download an expense CSV, and copy suggested transfers.
 
 ## Verify
 
@@ -51,7 +53,12 @@ TRIPSPLIT_E2E_SHARED=1 npm run test:e2e
 
 Use a development or staging Supabase project for those tests. Set `PLAYWRIGHT_CHANNEL=chrome` to use installed Google Chrome. Browser screenshots are written under `test-results/`.
 
-The hosted Supabase integration passed in Chrome with two separate guest sessions. The test created and joined a trip, shared a budget and itinerary update, recorded an expense, checked settlement, and verified that both sessions saw the trip close.
+The production browser suite signs in with separate guest sessions and creates isolated QA trips. It checks invitation acceptance and revocation, the privacy boundary for an outside guest, budget updates, itinerary insertion and ordering, equal and exact allocations, late-join and departure rules, summaries and balances, and closing the trip. The isolated Rajasthan demo checks the ₹12,600 total, Neha’s ₹300 consumption and the three suggested transfers.
+
+```sh
+TRIPSPLIT_E2E_BASE_URL=https://trip-split-tau-three.vercel.app \
+TRIPSPLIT_E2E_SHARED=1 npm run test:e2e -- e2e/tripsplit.spec.ts
+```
 
 ## Screenshots
 
@@ -67,4 +74,4 @@ Captured in Chrome from the local app. The workspace shows the official Rajastha
 2. Set both public Supabase variables in Vercel and deploy. Add the deployment URL to Supabase's redirect allowlist.
 3. Open the deployment in two separate browsers. Test guest sign-in, creation, invitation joining, route and expense propagation, and closure. Verify `/demo` in a fresh browser.
 
-Hosted collaboration needs the Supabase migrations and anonymous sign-ins enabled. Public Vercel deployment is pending. The optional Gemini Copilot is deferred. Core features use React, TypeScript, Vite, Tailwind, Supabase, Leaflet, Recharts, dnd-kit and other open-source packages declared in `package.json`. The application was developed with AI assistance.
+Hosted collaboration needs the Supabase migrations and anonymous sign-ins enabled. Production runs on Vercel. The optional Gemini Copilot is deferred. Core features use React, TypeScript, Vite, Tailwind, Supabase, Leaflet, Recharts, dnd-kit and other open-source packages declared in `package.json`. The application was developed with AI assistance.

@@ -26,3 +26,4 @@ h2,h3,strong{font-weight:700}
 .budget progress::-webkit-progress-bar{background:var(--mint)}
 .budget progress::-webkit-progress-value{background:var(--green)}
 .budget progress::-moz-progress-bar{background:var(--green)}
+.allocation-status{border-top:1px solid var(--line);margin-top:.45rem;padding:.55rem .15rem .15rem;font-size:.88rem;font-weight:700;color:var(--forest)}

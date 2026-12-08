@@ -2,6 +2,7 @@ import {readFileSync} from 'node:fs';
 import {PGlite} from '@electric-sql/pglite';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {settle,summarize} from './finance';
+import {expenseCsv,settlementSummary} from './reporting';
 import type {Snapshot} from './model';
 
 const db=new PGlite();
@@ -41,6 +42,12 @@ describe('PostgreSQL functions and RLS',()=>{
   expect(metrics.total).toBe(1260000);
   expect(Object.fromEntries(metrics.people.map(p=>[p.name,[p.consumed,p.net]]))).toEqual({Aman:[410000,490000],Riya:[410000,-170000],Karan:[410000,-290000],Neha:[30000,-30000]});
   expect(settle(metrics.people).transfers.map(t=>t.amount).sort((a,b)=>a-b)).toEqual([30000,170000,290000]);
+  expect(settlementSummary(data,settle(metrics.people).transfers)).toContain('Karan pays Aman ₹2,900.00');
+  const [expense]=data.expenses;
+  const csv=expenseCsv({...data,expenses:[{...expense,title:'=1+1',notes:'A note with "," and \n a line break'}]});
+  expect(csv).toContain('"\'=1+1"');
+  expect(csv).toContain('Neha: 300.00');
+  expect(csv).toContain('"A note with "","" and \n a line break"');
   await as(outsider);expect(await snap(id)).toBeNull();
   expect(await call('create_demo()')).not.toBe(id);
  });

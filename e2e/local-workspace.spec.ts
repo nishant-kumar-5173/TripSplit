@@ -4,7 +4,7 @@ import {expect,test} from '@playwright/test';
 
 test('workspace renders and edits a persisted demo against local PostgreSQL',async({page,browserName},info)=>{
  test.setTimeout(60000);
- test.skip(browserName!=='chromium');
+ test.skip(browserName!=='chromium'||!!process.env.TRIPSPLIT_E2E_BASE_URL,'Local PostgreSQL fixture only');
  const db=new PGlite();
  const id='00000000-0000-4000-8000-000000000001';
  const uid={id,aud:'authenticated',role:'authenticated',is_anonymous:true,app_metadata:{},user_metadata:{},created_at:new Date().toISOString()};

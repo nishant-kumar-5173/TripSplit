@@ -8,6 +8,7 @@ import {dateTime,tripStatus,type Snapshot} from './model';
 import {Avatar,Brand,Empty,ErrorNote,Loading,Modal,useAction} from './ui';
 import {Itinerary} from './itinerary';
 import {ExpenseEditor,Expenses} from './expenses';
+import {settlementSummary} from './reporting';
 const Analytics=lazy(()=>import('./analytics'));
 const items=[
  {path:'',label:'Overview',icon:LayoutGrid},{path:'itinerary',label:'Itinerary',icon:RouteIcon},
@@ -117,8 +118,16 @@ function TripSettings({trip,refresh,close}:{trip:Snapshot['trip'];refresh:()=>Pr
 function Settlement({data}:{data:Snapshot}){
  const {people}=summarize(data.members,data.expenses),{optimal,transfers}=settle(people),currency=data.trip.currency;
  const names=new Map(people.map(p=>[p.id,p.name]));
- return <><div className="page-head"><div><h1>Settle up</h1><p>Suggested transfers based on recorded payments and shares.</p></div></div>
+ const [sharing,setSharing]=useState(false),[copied,setCopied]=useState(false);
+ const summary=settlementSummary(data,transfers);
+ async function copy(){
+   setCopied(false);
+   try{await navigator.clipboard.writeText(summary);setCopied(true)}catch{setSharing(true)}
+ }
+ return <><div className="page-head"><div><h1>Settle up</h1><p>Suggested transfers based on recorded payments and shares.</p></div>
+ {transfers.length>0&&<div className="row wrap"><button className="btn outline" onClick={()=>void copy()}>Copy settlement summary</button>{copied&&<span role="status">Copied</span>}</div>}</div>
  <div className="chart-grid settlement-grid"><section className="card settlement"><div className="row between wrap"><h2>{transfers.length} suggested {transfers.length===1?'transfer':'transfers'}</h2><span className="pill">{optimal?'Minimum transfers':'Simplified transfers'}</span></div>
  {transfers.length?transfers.map(t=><div className="transfer" key={t.from+':'+t.to}><span>{names.get(t.from)}</span><ArrowRight size={17} aria-label="pays"/><span>{names.get(t.to)}</span><strong>{money(t.amount,currency)}</strong></div>):<p>Everyone is even. No transfers are needed.</p>}</section>
- <section className="card settlement"><h2>Outstanding balances</h2>{people.map(p=><div className="row between balance-row" key={p.id}><div className="row"><Avatar name={p.name}/><div><strong>{p.name}</strong><small>{p.net>0?'Receives':p.net<0?'Owes':'Even'}</small></div></div><strong>{money(Math.abs(p.net),currency)}</strong></div>)}</section></div></>;
+ <section className="card settlement"><h2>Outstanding balances</h2>{people.map(p=><div className="row between balance-row" key={p.id}><div className="row"><Avatar name={p.name}/><div><strong>{p.name}</strong><small>{p.net>0?'Receives':p.net<0?'Owes':'Even'}</small></div></div><strong>{money(Math.abs(p.net),currency)}</strong></div>)}</section></div>
+ {sharing&&<Modal title="Settlement summary" close={()=>setSharing(false)}><label>Select and copy the suggested transfers<textarea readOnly value={summary} onFocus={event=>event.target.select()} rows={7}/></label></Modal>}</>;
 }
