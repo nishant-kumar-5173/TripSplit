@@ -66,13 +66,13 @@ Vercel served the release code from commit `0429bf4` with HTTP 200 and the expec
 | --- | --- | --- |
 | Public repository | VERIFIED | Unauthenticated GitHub metadata reported `public` and the remote HEAD was readable. |
 | Exactly one branch | VERIFIED | `git ls-remote --heads origin` returned only `refs/heads/main`. |
-| Below 10 MB | VERIFIED | Baseline `cc58ddb` contained 1,162,432 tracked bytes and a 1,725,689-byte pack of reachable Git objects. GitHub's API returned zero for its size field, so the independent Git measurements are the size evidence. |
+| Below 10 MB | VERIFIED | At application commit `c734dce`, GitHub reported 1,743 KB. Git measured 1,166,663 tracked bytes, a 1,730,442-byte pack, and 2,660,259 bytes across uncompressed reachable blobs. The largest historical blob was 263,106 bytes. |
 | Complete reproducible source and exclusions | VERIFIED | Source, lockfile, SQL migrations, tests, deployment config and lightweight screenshots are tracked. The only tracked environment file is the template. No dependencies, builds or caches were found in tracked history. |
 | Credential scan | VERIFIED | Scanned 83 reachable text blobs at baseline for common credential signatures and service-role JWTs. No paths matched. This was a signature scan, with binary assets excluded. |
 | Submission attempt limit | NOT VERIFIED | The organizer allows two attempts. The portal count was not accessible, and no form was submitted. |
 | README challenge explanation | VERIFIED | The README describes the challenge, user workflow, deterministic decisions, assumptions, and judging evidence. No separate official vertical label was supplied. |
 
-The submission candidate added a maximum-amount remainder regression and participant/settlement explanations. Its local verification passed 12 financial/database tests, 8 browser scenarios, lint, TypeScript, and the production build. The exact-split and equal-split algorithms, database authorization, and public route structure were preserved.
+The submission candidate added a maximum-amount remainder regression and participant/settlement explanations. Verification passed 12 financial/database tests, 8 local browser scenarios, and 3 production browser scenarios, plus lint, TypeScript, and the production build. Vercel served the new candidate bundle with HTTP 200. The live tests covered the Rajasthan figures and independent guests collaborating through trip closure. The exact-split and equal-split algorithms, database authorization, and public route structure were preserved.
 
 ## Reproduce
 
